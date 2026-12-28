@@ -1,0 +1,819 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Pegel-Check</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--fg:#f5f5f7;--mut:#a1a1a6;--faint:#6e6e73;--line:#1c1c1e;--pan:#1c1c1e;--acc:#4d88ff;--btn:#2f74ff;--ok:#30d158;--warn:#ff9f0a;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:#000;color:var(--fg);font:15px/1.45 Inter,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:860px;margin:0 auto;padding:36px 28px 90px}header{display:flex;gap:9px;align-items:baseline;margin-bottom:64px}header b{font-size:17px}header span,.mut{color:var(--mut)}
+#ziel{margin-left:auto;background:none;border:0;color:var(--mut);font:inherit;font-size:14px;cursor:pointer;padding:4px 0}
+h1{font-size:40px;line-height:1.12;letter-spacing:-.022em;margin:0 0 8px;text-wrap:balance}h1.ok{color:var(--ok)}.top{display:flex;gap:28px;align-items:center;flex-wrap:wrap}.top>div:first-child{flex:1 1 340px}
+#sub{color:var(--mut);margin:0}#sub.warn{color:var(--warn)}
+.btn{background:var(--btn);color:#fff;border:0;border-radius:11px;font:600 15px Inter,-apple-system,"Segoe UI",sans-serif;padding:13px 24px;cursor:pointer;white-space:nowrap}.btn.q{background:var(--pan);color:var(--fg)}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:6px}
+#btns{display:flex;flex-direction:column;gap:10px;align-items:stretch}#btns .lk{margin:0;text-align:center}
+#bar{height:5px;border-radius:3px;background:#2c2c2e;margin:28px 0 0;overflow:hidden}#bar i{display:block;height:100%;background:var(--acc);width:0}
+.lk{background:none;border:0;padding:6px 0;margin-right:20px;color:var(--acc);font:600 13.5px Inter,-apple-system,"Segoe UI",sans-serif;cursor:pointer}.lk.m{color:var(--mut)}
+#hin{margin-top:36px}#hin div{padding-left:16px;position:relative;margin-bottom:14px;font-size:14px}#hin div:before{content:"";position:absolute;left:0;top:7px;width:7px;height:7px;border-radius:50%;background:var(--warn)}
+#list{margin-top:36px}.grp{color:var(--mut);font-size:13px;font-weight:600;padding:18px 0 6px}.row{border-bottom:1px solid var(--line)}.row.kid{padding-left:18px}
+.row>button{display:flex;width:100%;gap:16px;align-items:center;background:none;border:0;color:inherit;font:inherit;text-align:left;padding:12px 0;cursor:pointer}.row .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .l{color:var(--mut);font-size:13.5px;font-variant-numeric:tabular-nums}.row .d{min-width:118px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.d.ok{color:var(--ok)}.d.w{color:var(--warn)}.d.f{color:var(--faint)}.det{padding:0 0 14px;font-size:13.5px;color:var(--mut)}.det p{margin:0 0 4px}.det .w{color:var(--warn)}.st{display:inline-flex;align-items:center;gap:10px}.st button,#zp button.s{width:28px;height:28px;border-radius:7px;border:0;background:var(--pan);color:var(--fg);font:600 16px/1 sans-serif;cursor:pointer}
+#wo{margin-top:34px;font-size:14px;color:var(--mut)}#wo label{display:block;padding:5px 0;color:var(--fg)}#wo summary{cursor:pointer}#wo input{accent-color:var(--btn);margin-right:9px}
+#zp{display:flex;gap:12px;align-items:center;justify-content:flex-end;margin:-50px 0 36px;font-size:14px}
+#ver{position:fixed;left:0;right:0;bottom:18px;margin:0;text-align:center;font-size:12.5px;color:var(--faint)}
+#sets .row>button{padding:14px 0}[hidden]{display:none!important}
+@media(max-width:560px){main{padding:24px 18px 60px}h1{font-size:30px}header{margin-bottom:44px}.row .l{display:none}.row .d{min-width:90px}}
+</style></head><body><main>
+<header><b>Pegel-Check</b><span>von Saschpak</span><button id="ziel" hidden></button></header>
+<div id="zp" hidden></div>
+<div class="top"><div><h1 id="big"></h1><p id="sub"></p></div><div id="btns"></div></div>
+<div id="bar" hidden><i></i></div><div id="sets"></div><div id="hin"></div><div id="list"></div><details id="wo" hidden></details><p id="ver">Version 1.1.0</p>
+<input type="file" id="fi" webkitdirectory hidden>
+</main>
+<script id="audio" type="text/plain">// Audiodatei stückweise lesen und in 100-ms-Blöcke umrechnen (K-Filter nach ITU-R BS.1770). Läuft in Web Workern.
+// lies(von, bis) -> Promise<ArrayBuffer>. Ergebnis: { seg: Sekunden je Block, p: Leistung, k: Spitze }.
+function pcFilter(fs) {
+  var f0 = 1681.974450955533, G = 3.999843853973347, Q = 0.7071752369554196, K = Math.tan(Math.PI * f0 / fs), Vh = Math.pow(10, G / 20), Vb = Math.pow(Vh, 0.4996667741545416), a0 = 1 + K / Q + K * K;
+  var b0 = (Vh + Vb * K / Q + K * K) / a0, b1 = 2 * (K * K - Vh) / a0, b2 = (Vh - Vb * K / Q + K * K) / a0, a1 = 2 * (K * K - 1) / a0, a2 = (1 - K / Q + K * K) / a0;
+  f0 = 38.13547087602444; Q = 0.5003270373238773; K = Math.tan(Math.PI * f0 / fs); var d = 1 + K / Q + K * K, c1 = 2 * (K * K - 1) / d, c2 = (1 - K / Q + K * K) / d;
+  var seg = Math.round(fs * 0.1), P = [], M = [], n = 0, sum = 0, top = 0, z = [[0, 0, 0, 0], [0, 0, 0, 0]];
+  return {
+    // x: Float32Array verschachtelt, ch Kanäle, davon zählen die ersten zwei; Mono zählt auf beiden Seiten
+    push: function (x, ch) {
+      var frames = Math.floor(x.length / ch), pos = 0, two = ch > 1 ? 2 : 1;
+      while (pos < frames) {
+        var m = Math.min(frames - pos, seg - n);
+        for (var c = 0; c < two; c++) {
+          var s = z[c], s1 = s[0], s2 = s[1], s3 = s[2], s4 = s[3], acc = 0, pk = 0;
+          for (var i = pos * ch + c, e = (pos + m) * ch; i < e; i += ch) {
+            var v = x[i], y = b0 * v + s1; s1 = b1 * v - a1 * y + s2; s2 = b2 * v - a2 * y;
+            var w = y + s3; s3 = -2 * y - c1 * w + s4; s4 = y - c2 * w; acc += w * w; if (v < 0) v = -v; if (v > pk) pk = v;
+          }
+          if (Math.abs(s1) < 1e-20) s1 = 0; if (Math.abs(s2) < 1e-20) s2 = 0; if (Math.abs(s3) < 1e-20) s3 = 0; if (Math.abs(s4) < 1e-20) s4 = 0;
+          s[0] = s1; s[1] = s2; s[2] = s3; s[3] = s4; sum += two === 1 ? 2 * acc : acc; if (pk > top) top = pk;
+        }
+        n += m; pos += m; if (n >= seg) { P.push(sum / seg); M.push(top); n = 0; sum = 0; top = 0; }
+      }
+    },
+    ende: function () { if (n > seg / 4) { P.push(sum / n); M.push(top); } return { seg: seg / fs, p: Float32Array.from(P), k: Float32Array.from(M) }; }
+  };
+}
+async function pcKopf(lies, size) {
+  var h = new DataView(await lies(0, Math.min(size, 65536))), str = function (d, o) { return String.fromCharCode(d.getUint8(o), d.getUint8(o + 1), d.getUint8(o + 2), d.getUint8(o + 3)); };
+  if (h.byteLength < 12) return null;
+  var id = str(h, 0), le = id === 'RIFF' || id === 'RF64' || id === 'BW64', f = {}, o = 12, ds64 = 0;
+  if (!le && id !== 'FORM') return null;
+  if (le ? str(h, 8) !== 'WAVE' : !/^AIF[FC]$/.test(str(h, 8))) return null;
+  for (var i = 0; i < 400 && o + 8 <= size; i++) {
+    var d = new DataView(await lies(o, Math.min(size, o + 64))), ck = str(d, 0), len = d.getUint32(4, le), b = 8;
+    if (ck === 'ds64') ds64 = d.getUint32(b + 8, true) + d.getUint32(b + 12, true) * 4294967296;
+    if (ck === 'fmt ') { f.tag = d.getUint16(b, true); f.ch = d.getUint16(b + 2, true); f.sr = d.getUint32(b + 4, true); f.bits = d.getUint16(b + 14, true); if (f.tag === 65534) f.tag = d.getUint16(b + 24, true); f.fl = f.tag === 3; if (f.tag !== 1 && f.tag !== 3) return null; }
+    if (ck === 'data') { if (len === 4294967295 || !len) len = ds64 || size - o - 8; f.von = o + 8; f.bis = Math.min(size, o + 8 + len); f.le = true; return f.sr ? f : null; }
+    if (ck === 'COMM') { f.ch = d.getUint16(b, false); f.bits = d.getUint16(b + 6, false); var ex = d.getUint16(b + 8, false) & 32767, hi = d.getUint32(b + 10, false); f.sr = Math.round(hi * Math.pow(2, ex - 16383 - 31)); var ty = len > 18 ? str(d, b + 18) : 'NONE'; f.le = ty === 'sowt'; f.fl = /^fl32$/i.test(ty) || /^fl64$/i.test(ty); if (!f.fl && !/^(NONE|twos|sowt|in24|in32)$/.test(ty)) return null; if (f.von) return f; }
+    if (ck === 'SSND') { f.von = o + 16 + d.getUint32(b, false); f.bis = Math.min(size, o + 8 + len); if (f.sr) return f; }
+    o += 8 + len + (len & 1);
+  }
+  return null;
+}
+async function pcAnalyse(lies, size) {
+  var f = await pcKopf(lies, size); if (!f) return null;   // kein WAV/AIFF: muss der Browser entpacken
+  var by = f.bits >> 3, fr = by * f.ch, F = pcFilter(f.sr), step = Math.max(fr, Math.floor(4194304 / fr) * fr), le = f.le;
+  if ([2, 3, 4, 8, 1].indexOf(by) < 0) return null;
+  for (var o = f.von; o + fr <= f.bis; o += step) {
+    var ab = await lies(o, Math.min(f.bis, o + step)), n = Math.floor(ab.byteLength / fr) * f.ch, x, i, j, u;
+    if (!n) break;
+    if (by === 4 && f.fl && le) x = new Float32Array(ab, 0, n);
+    else {
+      x = new Float32Array(n);
+      if (by === 2 && le) { u = new Int16Array(ab, 0, n); for (i = 0; i < n; i++) x[i] = u[i] / 32768; }
+      else if (by === 3) { u = new Uint8Array(ab); for (i = 0, j = 0; i < n; i++, j += 3) x[i] = (le ? u[j] << 8 | u[j + 1] << 16 | u[j + 2] << 24 : u[j + 2] << 8 | u[j + 1] << 16 | u[j] << 24) / 2147483648; }
+      else { u = new DataView(ab); for (i = 0; i < n; i++) x[i] = by === 1 ? (le ? u.getUint8(i) - 128 : u.getInt8(i)) / 128 : by === 2 ? u.getInt16(i * 2, le) / 32768 : by === 8 ? u.getFloat64(i * 8, le) : f.fl ? u.getFloat32(i * 4, le) : u.getInt32(i * 4, le) / 2147483648; }
+    }
+    F.push(x, f.ch);
+  }
+  return F.ende();
+}
+</script>
+<script>// Pegel-Check Programm: Rechenkern (ohne Oberfläche, läuft im Browser und in Node).
+// Liest eine .als (XML), findet Songs und Wege zum Ausgang, rechnet die Lautheit aus den Audiodateien
+// und schreibt Lautstärke-Automation in eine Kopie (Clips bleiben unberührt). Songs/Medleys/Clip-Zuordnung kommen aus
+// pegelcheck_core.js (build-programm.js setzt sie unten ein), damit es nur eine Fassung gibt.
+var PC = (function () {
+  'use strict';
+  var UEB = 4, LO = -70, BINS = 700, SPRUNG = 6, SPITZE = -1, FADERMAX = 6, ANFANG = -63072000;
+  var idx = { ready: 1, clips: {} }, setApi = {}, cues = [], marks = [], plan = { units: [], quest: [], byClip: {}, info: {} };
+  var split = {}, dec = {}, sigNum = 4, curU = -1, stems = [];
+  function r1(v) { return Math.round(v * 10) / 10; }
+  function measuredTracks() { return stems; }
+  function readCues() {}
+  var GENERIC = /^(audio|track|spur|stem|stems|kick|snare|clap|hat|hats|hihat|hihats|tom|toms|perc|percs|percussion|drum|drums|cymbals|overhead|overheads|room|bass|bassdrum|sub|keys|key|piano|rhodes|organ|orgel|synth|synths|pad|pads|pluck|arp|gtr|gtrs|guitar|guitars|gitarre|gitarren|acoustic|akustik|electric|vox|vocal|vocals|vocs|backing|backings|choir|chor|chöre|strings|streicher|violin|violins|brass|horns|bläser|sax|shaker|tamb|tambourine|riser|risers|impact|noise|sweep|click|guide|cue|loop|loops|sample|samples|consolidated|bounce|bounced|export|master|mixdown|main|lead|left|right|mono|stereo|new|neu|final|take|verse|strophe|chorus|refrain|hook|bridge|intro|outro|part|teil|section|break|breakdown|drop|build|buildup|prechorus|postchorus|solo|interlude|ending|high|low|soft|hard|wide|full|half|double|bar|bars|takt|takte|tempo|live|edit|crop|freeze|flatten|reverse|bpm)$/i;
+var GENDIR = /^(samples?|imported|recorded|processed|consolidate|consolidated|freeze|crop|reverse|stems?|audio|audiofiles|audio files|wav|wavs|bounces?|exports?|media|files|tracks|spuren|drums?|bass|keys|synths?|vocals?|vox|gtrs?|guitars?|fx|perc|percussion|project|projects|desktop|downloads|documents|music)$/i;
+function locKind(nm) {
+  var t = String(nm).replace(/^\s+/, "");
+  if (t.charAt(0) === "*") return "ignore";
+  if (/^>*\s*(song\s*end|stop|autostop|end)\b/i.test(t)) return "end";
+  if (t.charAt(0) === ">") return "section";
+  return "song";
+}
+function cleanName(nm) {
+  return String(nm).replace(/^\s*>+\s*/, "").replace(/\{[^}]*\}/g, " ").replace(/\[[^\]]*\]/g, " ").replace(/(^|\s)#\S+/g, " ").replace(/(^|\s)\+[A-Za-z]+(:\S+)?/g, " ").replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "");
+}
+function isHelper(name) {
+  var s = String(name).toLowerCase();
+  // AbleSet-Zusatz wie „VOCAL +GUIDE“: steht davor ein eigener Name, zählt nur der (die Vocals sind Musik)
+  var own = s.replace(/(^|\s)\+\S+/g, " ").replace(/^\s+|\s+$/g, ""); if (own) s = own;
+  if (/(^|[^a-z])in[\s\-_.]?ears?([^a-z]|$)/.test(s) || /(^|[^a-z])count[\s\-_]?in([^a-z]|$)/.test(s)) return true;
+  var w = s.split(/[^a-zäöüß]+/), rest = 0, mute = 0;
+  for (var i = 0; i < w.length; i++) {
+    if (/^(click|klick|guide|metronom|abhör|abhoer)/.test(w[i]) || /^(cue|cues|iem|iems|count|counts|ltc|mtc|smpte|timecode|talk|talkback|monitor|monitore|monitoring|monitors)$/.test(w[i])) return true;
+    if (/^(mute|muten)$/.test(w[i])) mute = 1; else if (w[i].length > 1) rest = 1;
+  }
+  return !!mute && !rest;
+}
+function ovl(a, b, c, d) { return Math.min(b, d) - Math.max(a, c); }
+function clipKey(c) { return c.track + "|" + r1(c.a * 100) + "|" + c.f; }
+function median(v) { v.sort(function (a, b) { return a - b; }); return v[Math.floor((v.length - 1) / 2)]; }
+function dirLabel(f) {
+  var p = String(f).split(/[\/\\:]+/); p.pop();
+  while (p.length && (p[p.length - 1] === "" || GENDIR.test(p[p.length - 1]))) p.pop();
+  return p.length ? p.join("/") : "";
+}
+function tokenLabel(n) {
+  var w = String(n).replace(/\.(wav|aif|aiff|mp3|flac|m4a)$/i, "").split(/[\s_\-.()\[\]{}]+/);
+  for (var i = 0; i < w.length; i++) { var t = w[i].replace(/\d+$/, ""); if (t.length >= 4 && !GENERIC.test(t)) return t.toLowerCase(); }
+  return "";
+}
+function changeAt(cl, t) {
+  var tr = {}, k, i, lim = UEB * sigNum;
+  for (i = 0; i < cl.length; i++) {
+    var c = cl[i], o = tr[c.t] || (tr[c.t] = { v: {}, n: {}, hv: 0, hn: 0, bad: 0 }), pre = Math.min(c.b, t) - c.a, post2 = c.b - Math.max(c.a, t);
+    if (pre > lim && post2 > lim) { o.bad = 1; o.hv = o.hn = 1; }
+    else if (pre >= post2) { o.v["f" + c.f] = 1; o.hv = 1; } else { o.n["f" + c.f] = 1; o.hn = 1; }
+  }
+  var both = 0, chg = 0;
+  for (k in tr) if (tr[k].hv && tr[k].hn) { both++; var same = tr[k].bad; for (var f in tr[k].v) if (tr[k].n[f]) same = 1; if (!same) chg++; }
+  return { both: both, share: both ? chg / both : 0 };
+}
+function clusters(cl, labelOf, strict) {
+  var L = {}, i, j, k, list = [], bar = sigNum;
+  for (i = 0; i < cl.length; i++) {
+    var c = cl[i], n = labelOf(c); if (!n) continue;
+    var o = L["l" + n] || (L["l" + n] = { a: 1e12, b: -1, tr: {}, nt: 0, labels: {}, name: n });
+    o.a = Math.min(o.a, c.a); o.b = Math.max(o.b, c.b); o.labels["l" + n] = 1; if (!o.tr[c.t]) { o.tr[c.t] = 1; o.nt++; }
+  }
+  for (k in L) if (L[k].nt >= 2 && L[k].b - L[k].a >= 8 * bar) list.push(L[k]);
+  for (var again = 1; again;) {   // was größtenteils gleichzeitig läuft, ist derselbe Song
+    again = 0;
+    for (i = 0; i < list.length && !again; i++) for (j = i + 1; j < list.length; j++) {
+      var p = list[i], q = list[j];
+      if (ovl(p.a, p.b, q.a, q.b) > 0.5 * Math.min(p.b - p.a, q.b - q.a)) {
+        p.a = Math.min(p.a, q.a); p.b = Math.max(p.b, q.b); for (k in q.labels) p.labels[k] = 1;
+        for (k in q.tr) if (!p.tr[k]) { p.tr[k] = 1; p.nt++; }
+        list.splice(j, 1); again = 1; break;
+      }
+    }
+  }
+  if (list.length < 2) return null;
+  list.sort(function (x, y) { return x.a - y.a; });
+  for (i = 0; i < list.length; i++) {
+    if (i) {
+      if (list[i - 1].b - list[i].a > 8 * bar) return null;   // zu starke Überlappung: nicht eindeutig
+      var first = {}, v = [];
+      for (j = 0; j < cl.length; j++) if (list[i].labels["l" + labelOf(cl[j])]) { if (first[cl[j].t] === undefined || cl[j].a < first[cl[j].t]) first[cl[j].t] = cl[j].a; }
+      for (k in first) v.push(first[k]);
+      list[i].cut = median(v);
+      var ch = changeAt(cl, list[i].cut);
+      if (strict && (ch.both < 2 || ch.share < 0.8)) return null;
+      if (ch.both >= 2 && ch.share < 0.5) return null;
+    }
+  }
+  for (i = 0; i < list.length; i++) {   // im eigenen Bereich muss der Song den Großteil stellen
+    var s0 = i ? list[i].cut : list[i].a, s1 = i + 1 < list.length ? list[i + 1].cut : list[i].b, own = 0, tot = 0;
+    for (j = 0; j < cl.length; j++) { var ol = ovl(cl[j].a, cl[j].b, s0, s1); if (ol > 0) { tot += ol; if (list[i].labels["l" + labelOf(cl[j])]) own += ol; } }
+    if (s1 - s0 < UEB * bar || own < 0.6 * tot) return null;
+  }
+  return list;
+}
+function neutralCuts(cl, A, B) {
+  var bar = sigNum, seen = {}, cand = [], i, j, out = [];
+  for (i = 0; i < cl.length; i++) { var t = Math.round(cl[i].a / bar) * bar; if (t < A + 8 * bar || t > B - 8 * bar) continue; seen[t] = seen[t] || {}; seen[t][cl[i].t] = 1; }
+  for (var s in seen) { var n = 0; for (var q in seen[s]) n++; if (n >= 2) cand.push({ t: Number(s), n: n }); }
+  cand.sort(function (x, y) { return y.n - x.n || x.t - y.t; });
+  for (i = 0; i < cand.length && i < 60; i++) {
+    var near = 0; for (j = 0; j < out.length; j++) if (Math.abs(out[j] - cand[i].t) < 8 * bar) near = 1;
+    if (near) continue;
+    var ch = changeAt(cl, cand[i].t);
+    if (ch.both >= 2 && ch.share >= 0.8) out.push(cand[i].t);
+  }
+  return out.sort(function (x, y) { return x - y; });
+}
+function sectionNear(t, d) {
+  var best = null;
+  for (var i = 0; i < marks.length; i++) if (marks[i].kind === "section" && marks[i].name && Math.abs(marks[i].time - t) <= d + 0.001 && (!best || Math.abs(marks[i].time - t) < Math.abs(best.time - t))) best = marks[i];
+  return best;
+}
+function sectionSong(nm) {
+  var m, re = /\(([^()]*)\)|\{([^{}]*)\}|\[([^\[\]]*)\]/g, best = "";
+  while ((m = re.exec(String(nm)))) {
+    var eckig = m[3] !== undefined, t = String(m[1] || m[2] || m[3] || "").replace(/^\s+|\s+$/g, "");
+    if (!titled(t) || /^\s*(\d+\s*x|x\s*\d+|\d+\s*(bars?|takte?|beats?))\b/i.test(t)) continue;
+    if (/^(laut|leise|loud|quiet|soft|kurz|lang|short|long|live|neu|alt|new|old|half|double|halbe?|doppelt|edit|remix|version|cut|repeat|wiederholung|optional|ohne|acapella|a cappella|clean|dirty|leer|empty|pause|ansage|talk|crowd|publikum)$/i.test(t)) continue;
+    if (eckig && /^(#[0-9a-f]+|[\d:.]+|red|blue|green|yellow|orange|purple|pink|white|black|gr[ae]y|cyan|teal|lime|brown|indigo|violet|magenta|rot|blau|gr\u00fcn|gelb|lila|rosa|wei\u00df|schwarz|grau|braun|t\u00fcrkis)$/i.test(t)) continue;
+    if (!best || !eckig) best = t;
+    if (!eckig) break;
+  }
+  return best;
+}
+function titleKey(s) { return String(s).toLowerCase().replace(/[^a-z0-9\u00df-\u024f]+/g, ""); }
+function titleParts(A, B) {
+  var p = [], i, n = {}, seen = 0;
+  for (i = 0; i < marks.length; i++) {
+    var m = marks[i]; if (m.kind !== "section" || !m.song || m.time < A - 0.001 || m.time >= B - 0.001) continue;
+    var k = titleKey(m.song); if (!k || p.length && p[p.length - 1].key === k) continue;
+    if (!n["k" + k]) { n["k" + k] = 0; seen++; } n["k" + k]++;
+    p.push({ a: m.time, b: B, name: m.song, key: k });
+  }
+  if (seen < 2) return null;
+  p[0].a = A;
+  // Steht im Dateinamen genau ein Titel, gehört die Datei zu diesem Teil, auch wenn sie in den nächsten hineinragt.
+  // Nur der Dateiname (nicht der Ordner), nur wenn sie dort auch läuft, nie bei Dateien fürs ganze Medley.
+  var of = function (c) { var f = titleKey(String(c.f).split("/").pop()), hit = ""; if (/medley|mashup|megamix/.test(f)) return ""; for (var j = 0; j < p.length; j++) if (p[j].key.length >= 4 && p[j].key !== hit && f.indexOf(p[j].key) >= 0) { if (hit) return ""; hit = p[j].key; } for (j = 0; hit && j < p.length; j++) if (p[j].key === hit && ovl(c.a, c.b, p[j].a, p[j].b) > 0.001) return hit; return ""; };
+  for (i = 0; i < p.length; i++) { if (i) p[i - 1].b = p[i].a; p[i].labels = {}; if (n["k" + p[i].key] === 1) p[i].labels["l" + p[i].key] = 1; p[i].labelOf = of; p[i].sure = 1; }
+  return p;
+}
+function titleSet() { for (var i = 0; i < cues.length; i++) if (titleParts(cues[i].time, cues[i].end)) return 1; return 0; }
+function titled(name) {
+  var w = String(name).split(/[\s_\-.()\/0-9]+/), i;
+  for (i = 0; i < w.length; i++) if (w[i].length >= 3 && !GENERIC.test(w[i]) && !/^(vers|pre|post|inst|instr|instrumental|all|ref|bvs|end|the|und|and|mit|tag|vamp|turnaround|zwischenspiel|middle|eight|dance|rap)$/i.test(w[i])) return true;
+  return false;
+}
+function niceLabel(c, cl, labelOf) {
+  var n = c.name;
+  if (n.indexOf("/") >= 0) return n.split("/").pop();
+  for (var i = 0; i < cl.length; i++) if (labelOf(cl[i]) === n) { var k = cl[i].name.toLowerCase().indexOf(n); if (k >= 0) return cl[i].name.substring(k, k + n.length); }
+  return n;
+}
+function detect(cl, A, B, song) {
+  var one = { parts: [{ a: A, b: B, name: song }], ask: 0 };
+  if (split[song] === "eins") return one;
+  var tp = titleParts(A, B); if (tp) return { parts: tp, ask: 0 };   // steht im Section-Namen: sicherster Hinweis
+  if (cl.length < 4 || titleSet()) return one;
+  var byDir = function (c) { return dirLabel(c.f); }, byTok = function (c) { return tokenLabel(c.name); };
+  var d = clusters(cl, byDir, 0), t = clusters(cl, byTok, 1), use = d, lab = byDir, i, parts = [], s;
+  if (t && (!d || t.length > d.length)) { use = t; lab = byTok; }
+  if (use) {
+    for (i = 0; i < use.length; i++) {
+      var a = i ? use[i].cut : A; s = i ? sectionNear(a, 2 * sigNum) : null;
+      parts.push({ a: a, b: B, name: s && titled(s.name) ? s.name : niceLabel(use[i], cl, lab), labels: use[i].labels, labelOf: lab });
+      if (i) parts[i - 1].b = a;
+    }
+    return { parts: parts, ask: 0 };
+  }
+  var cuts = neutralCuts(cl, A, B), sure = 1;
+  if (!cuts.length) return one;
+  for (i = 0; i < cuts.length; i++) { s = sectionNear(cuts[i], 2 * sigNum); if (!s || !titled(s.name)) sure = 0; }
+  if (!sure && split[song] !== "medley") { one.ask = cuts.length + 1; return one; }
+  for (i = 0; i <= cuts.length; i++) { s = i ? sectionNear(cuts[i - 1], 2 * sigNum) : null; parts.push({ a: i ? cuts[i - 1] : A, b: i < cuts.length ? cuts[i] : B, name: s && titled(s.name) ? s.name : "Teil " + (i + 1) }); }
+  return { parts: parts, ask: 0 };
+}
+function assign(cl, spans, prop) {
+  var by = {}, k, i, j, lim = UEB * sigNum;
+  function share(a, b) { var o = [], n; for (n = 0; n < spans.length; n++) { var x = ovl(a, b, spans[n].a, spans[n].b); if (x > 0.001) o.push({ n: n, x: x }); } o.sort(function (p, q) { return q.x - p.x || p.n - q.n; }); return o; }
+  for (i = 0; i < cl.length; i++) (by["t" + cl[i].t] || (by["t" + cl[i].t] = [])).push(cl[i]);
+  for (k in by) {
+    var l = by[k].sort(function (p, q) { return p.a - q.a; });
+    for (i = 0; i < l.length; i = j) {
+      j = i + 1; while (j < l.length && l[j].f === l[i].f && Math.abs(l[j].a - l[j - 1].b) < 0.01) j++;
+      var o = share(l[i].a, l[j - 1].b), whole = o.length && (o.length < 2 || o[1].x <= lim + 0.001);
+      for (var m = i; m < j; m++) {
+        l[m].q = null;
+        if (whole) { l[m][prop] = o[0].n; continue; }
+        var s = share(l[m].a, l[m].b);
+        l[m][prop] = s.length ? s[0].n : -1;
+        if (s.length > 1 && s[1].x > lim + 0.001) { l[m].q = []; for (var z = 0; z < s.length; z++) if (s[z].x > lim) l[m].q.push(s[z].n); }
+      }
+    }
+  }
+}
+function buildPlan() {
+  if (!idx.ready || !setApi) return;
+  readCues();
+  var tr = measuredTracks(), au = [], midi = [], i, j, k, last = 0, units = [], quest = [], byClip = {}, bar = sigNum;
+  for (i = 0; i < tr.length; i++) { var l = idx.clips[tr[i].id] || []; for (j = 0; j < l.length; j++) { var x = l[j], c = { id: x.id, t: i, tid: tr[i].id, track: tr[i].name, a: x.a, b: x.b, f: x.f, name: x.name }; last = Math.max(last, x.b); if (x.m) midi.push(c); else au.push(c); } }
+  var spans = [];
+  for (i = 0; i < cues.length; i++) spans.push({ a: cues[i].time, b: cues[i].end < 1e11 ? cues[i].end : Math.max(last, cues[i].time + bar) });
+  assign(au, spans, "s");
+  for (i = 0; i < cues.length; i++) {
+    var inS = []; for (j = 0; j < au.length; j++) if (au[j].s === i && !au[j].q) inS.push(au[j]);
+    var d = detect(inS, spans[i].a, spans[i].b, cues[i].name);
+    if (d.ask) quest.push({ kind: "medley", song: cues[i].name, n: d.ask, keys: [cues[i].name + "#0"] });
+    for (k = 0; k < d.parts.length; k++) { var p = d.parts[k]; units.push({ key: cues[i].name + "#" + (d.parts.length > 1 ? k + 1 : 0), s: i, song: cues[i].name, name: p.name, part: k, parts: d.parts.length, a: p.a, b: p.b, labels: p.labels, labelOf: p.labelOf, sure: p.sure, clips: [], midi: [], all: [] }); }
+  }
+  // Feinverteilung: innerhalb eines Songs auf seine Teile, Clips über Song-Grenzen auf alle
+  var groups = {};
+  for (i = 0; i < au.length; i++) { k = au[i].q ? "alle" : au[i].s; if (k !== -1) (groups["g" + k] || (groups["g" + k] = [])).push(au[i]); }
+  for (k in groups) {
+    var un = []; for (i = 0; i < units.length; i++) if (k === "galle" || "g" + units[i].s === k) un.push(i);
+    var sp = []; for (i = 0; i < un.length; i++) sp.push({ a: units[un[i]].a, b: units[un[i]].b });
+    if (un.length > 1 || k === "galle") {
+      assign(groups[k], sp, "u");
+      for (i = 0; i < groups[k].length; i++) { var g = groups[k][i]; g.u = g.u < 0 ? -1 : un[g.u]; if (g.q) for (j = 0; j < g.q.length; j++) g.q[j] = un[g.q[j]]; }
+    } else for (i = 0; i < groups[k].length; i++) { groups[k][i].u = un[0]; }
+    // Clips über den Song-Rand (Auftakt/Ausklang) können zeitlich außerhalb liegen: nächster Teil des Songs
+    for (i = 0; i < groups[k].length; i++) if (groups[k][i].u < 0 && k !== "galle") groups[k][i].u = groups[k][i].a < units[un[0]].a ? un[0] : un[un.length - 1];
+  }
+  var qg = {};
+  for (i = 0; i < au.length; i++) {
+    var e = au[i]; if (e.u === undefined || e.u < 0) continue;
+    if (!e.q || e.q.length < 2) { for (j = 0; j < units.length; j++) if (units[j].labels && units[j].s === e.s && units[j].labels["l" + units[j].labelOf(e)]) { e.u = j; e.q = null; break; } }
+    // langer Ausklang: Titel im Dateinamen und der größere Teil läuft in diesem Song
+    else if (e.q.length === 2 && (j = units[e.q[0]]).sure && j.labels["l" + j.labelOf(e)] && ovl(e.a, e.b, j.a, j.b) > 0.5 * (e.b - e.a)) { e.u = e.q[0]; e.q = null; }
+    var w = dec[clipKey(e)];
+    if (w === "lassen") { e.u = -1; continue; }
+    if (w) { for (j = 0; j < units.length; j++) if (units[j].key === w) { e.u = j; e.q = null; } }
+    if (e.q && e.q.length > 1) {
+      e.q.sort(function (m, n) { return m - n; });
+      var qk = "q" + e.q.join(","), qo = qg[qk];
+      if (!qo) { qo = qg[qk] = { kind: "clip", clips: [], tracks: [], names: [], opts: [], keys: [] }; for (j = 0; j < e.q.length; j++) { qo.opts.push({ key: units[e.q[j]].key, name: units[e.q[j]].name }); qo.keys.push(units[e.q[j]].key); } quest.push(qo); }
+      qo.clips.push(clipKey(e)); if (qo.tracks.indexOf(e.track) < 0) qo.tracks.push(e.track); if (qo.names.indexOf(e.name) < 0) qo.names.push(e.name);
+      continue;
+    }
+    units[e.u].clips.push(e); byClip["c" + e.id] = units[e.u].key;
+  }
+  for (i = 0; i < units.length; i++) {
+    var U = units[i], hs = 0, n2 = 0, lim = 8 * bar, mt = {};
+    U.ma = U.a; U.mb = U.b;
+    for (j = 0; j < au.length; j++) {
+      var y = au[j]; if (ovl(y.a, y.b, U.a, U.b) <= 0.001) continue;
+      n2++; hs += Math.round(y.a * 100) * 3 + Math.round(y.b * 100) * 7; U.all.push(y); y.in = i;
+      // Effekte quer über dem Übergang (Riser, Ausklang) nicht mitmessen, auch wenn sie zu diesem Song gehören
+      if (y.a < U.a - 0.01 && y.b - U.a <= UEB * bar) U.ma = Math.max(U.ma, y.b);
+      if (y.b > U.b + 0.01 && U.b - y.a <= UEB * bar) U.mb = Math.min(U.mb, y.a);
+      if (y.u === i || y.u === undefined || y.u < 0 || y.q) continue;
+      if (y.u < i) U.ma = Math.max(U.ma, Math.min(y.b, U.a + lim)); else U.mb = Math.min(U.mb, Math.max(y.a, U.b - lim));   // Übergang aussparen
+    }
+    if (U.mb - U.ma < UEB * bar) { U.ma = U.a; U.mb = U.b; }
+    for (j = 0; j < midi.length; j++) if (ovl(midi[j].a, midi[j].b, U.a, U.b) > bar && !mt[midi[j].track]) { mt[midi[j].track] = 1; U.midi.push(midi[j].track); }
+    for (j = 0; j < U.clips.length; j++) if (U.clips[j].in !== i) U.all.push(U.clips[j]);   // eigene Clips ganz außerhalb der Grenzen
+    U.sig = n2 + ":" + hs + ":" + r1(U.a) + ":" + r1(U.b);
+  }
+  plan = { units: units, quest: quest, byClip: byClip, info: { tracks: tr.length } };
+  curU = -1;
+}
+function loudPart(s) {
+  if (!s.n) return -99;
+  var need = Math.max(1, Math.round(s.n * 0.1)), acc = 0;
+  for (var b = BINS; b >= 0; b--) if (s.h[b]) { acc += s.h[b]; if (acc >= need) return r1(LO + b / 10); }
+  return -99;
+}
+function secSkipped(pos) {   // AbleSet überspringt diese Stelle (+SKIP, +END)
+  var s = 0;
+  for (var i = 0; i < marks.length && marks[i].time <= pos + 0.001; i++) { if (marks[i].kind !== "section") s = 0; else if (s !== 2) s = marks[i].fin ? 2 : marks[i].skip ? 1 : 0; }
+  return s > 0;
+}
+
+  /* ---- .als lesen: schlanker Baum mit Textpositionen, damit später nur die nötigen Stellen geändert werden ---- */
+  var WEG = { ClipSlotList: 1, TakeLanes: 1, Devices: 2, Notes: 1, KeyTracks: 1, UserOnsets: 1, SavedWarpMarkersForStretched: 1, FreezeSequencer: 1, Scenes: 1, ViewData: 1, GroovePool: 1, ModulationSourceList: 1, ScaleInformation: 1, MidiControllerRange: 1 };
+  function parse(x) {
+    var re = /<(\/?)([\w.\-]+)((?:\s+[\w.\-:]+="[^"]*")*)\s*(\/?)>/g, m, root = { n: '', c: [], s: 0, e: x.length }, cur = root, st = [], skip = 0, skipTop = null;
+    while ((m = re.exec(x))) {
+      if (skip) {
+        if (m[1]) { if (!--skip) { cur.e = re.lastIndex; cur = st.pop(); } }
+        else { if (skip === 1 && skipTop.dev) skipTop.dev.push(m[2]); if (!m[4]) skip++; }
+        continue;
+      }
+      if (m[1]) { cur.e = re.lastIndex; cur = st.pop() || root; continue; }
+      var o = { n: m[2], a: m[3], c: [], s: m.index, e: re.lastIndex };
+      cur.c.push(o);
+      if (m[4]) continue;
+      st.push(cur); cur = o;
+      if (WEG[o.n]) { skip = 1; skipTop = o; if (WEG[o.n] === 2) o.dev = []; }
+    }
+    return root;
+  }
+  function ent(s) { return s.replace(/&(#x?[0-9a-fA-F]+|\w+);/g, function (a, b) { if (b[0] === '#') return String.fromCodePoint(b[1] === 'x' ? parseInt(b.slice(2), 16) : +b.slice(1)); return { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[b] || a; }); }
+  function at(o, k) { if (!o) return null; var m = new RegExp('\\s' + k + '="([^"]*)"').exec(o.a || ''); return m ? ent(m[1]) : null; }
+  function get(o, p) { p = p.split('/'); for (var i = 0; o && i < p.length; i++) { var f = null; for (var j = 0; j < o.c.length; j++) if (o.c[j].n === p[i]) { f = o.c[j]; break; } o = f; } return o || null; }
+  function val(o, p, d) { var g = get(o, p), v = g && at(g, 'Value'); return v === null || v === undefined ? d : v; }
+  function numv(o, p, d) { var v = parseFloat(val(o, p, '')); return isFinite(v) ? v : d; }
+  function todb(v) { return v > 0 ? 20 * Math.log10(v) : -200; }
+
+  function kurve(track, targetId) {   // vorhandene Automation eines Reglers: sortierte Punkte
+    var es = get(track, 'AutomationEnvelopes/Envelopes'); if (!es || !targetId) return null;
+    for (var i = 0; i < es.c.length; i++) if (val(es.c[i], 'EnvelopeTarget/PointeeId') === targetId) {
+      var ev = get(es.c[i], 'Automation/Events'), pts = [];
+      for (var j = 0; ev && j < ev.c.length; j++) { var v = at(ev.c[j], 'Value'); pts.push({ t: parseFloat(at(ev.c[j], 'Time')), v: v === 'true' ? 1 : v === 'false' ? 0 : parseFloat(v), a: ev.c[j].a, n: ev.c[j].n }); }
+      return pts.length ? { pts: pts, node: es.c[i], ev: ev } : null;
+    }
+    return null;
+  }
+  // Wert an der Stelle t; seite -1 = kurz davor, 1 = kurz danach (bei Sprüngen)
+  function wert(k, t, seite) {
+    var p = k.pts, i = 0, hi = p.length;
+    while (i < hi) { var mid = (i + hi) >> 1; if (seite < 0 ? p[mid].t < t : p[mid].t <= t) i = mid + 1; else hi = mid; }
+    if (!i) return p[0].v; if (i >= p.length) return p[p.length - 1].v;
+    var a = p[i - 1], b = p[i]; if (a.n !== 'FloatEvent' || b.t <= a.t || a.t < -1e6) return a.v;
+    return a.v + (b.v - a.v) * (t - a.t) / (b.t - a.t);
+  }
+
+  function lade(xml) {
+    var root = parse(xml), ab = get(root, 'Ableton'), L = get(ab, 'LiveSet'), i, j;
+    if (!L) throw new Error('Das ist kein Ableton-Set.');
+    var S = { xml: xml, creator: at(ab, 'Creator') || '', tracks: [], byId: {}, warn: [], sr: {} };
+    var mainN = get(L, 'MainTrack') || get(L, 'MasterTrack'), sp = get(L, 'SendsPre'), rets = [];
+    function track(n, art) {
+      var mix = get(n, 'DeviceChain/Mixer'), vol = get(mix, 'Volume'), seq = get(n, 'DeviceChain/MainSequencer'), dv = get(n, 'DeviceChain/DeviceChain/Devices') || get(n, 'DeviceChain/Devices');
+      var t = { id: art === 'main' ? 'main' : at(n, 'Id'), art: art, name: val(n, 'Name/EffectiveName', '?'), parent: val(n, 'TrackGroupId', '-1'), ziel: val(n, 'DeviceChain/AudioOutputRouting/Target', ''), node: n,
+        vol: numv(mix, 'Volume/Manual', 1), volId: at(get(vol, 'AutomationTarget'), 'Id'), on: val(mix, 'Speaker/Manual', 'true') !== 'false', sends: [], clips: [], dev: dv && dv.dev || [], frozen: val(n, 'Freeze', 'false') === 'true' };
+      t.volK = kurve(n, t.volId); t.onK = kurve(n, at(get(mix, 'Speaker/AutomationTarget'), 'Id'));
+      var h = get(mix, 'Sends'); if (h) for (var q = 0; q < h.c.length; q++) if (h.c[q].n === 'TrackSendHolder') t.sends.push({ v: val(h.c[q], 'EnabledByUser', 'true') === 'false' ? 0 : numv(h.c[q], 'Send/Manual', 0) });
+      var ev = get(seq, 'Sample/ArrangerAutomation/Events') || get(seq, 'ClipTimeable/ArrangerAutomation/Events');
+      if (ev) for (q = 0; q < ev.c.length; q++) { var c = clip(ev.c[q], t); if (c) t.clips.push(c); }
+      return t;
+    }
+    var cid = 1;
+    function clip(n, t) {
+      if (n.n !== 'AudioClip' && n.n !== 'MidiClip') return null;
+      var c = { id: cid++, a: numv(n, 'CurrentStart', 0), b: numv(n, 'CurrentEnd', 0), name: val(n, 'Name', ''), aus: val(n, 'Disabled', 'false') === 'true', tid: t.id, node: n };
+      if (n.n === 'MidiClip') { c.m = 1; c.f = ''; return c; }
+      var fr = get(n, 'SampleRef/FileRef'), lp = get(n, 'Loop'), wm = get(n, 'WarpMarkers');
+      c.f = val(fr, 'Path', '') || val(fr, 'RelativePath', ''); c.rel = val(fr, 'RelativePath', ''); c.size = numv(fr, 'OriginalFileSize', 0);
+      if (!c.name) c.name = c.f.split('/').pop().replace(/\.\w+$/, '');
+      c.gain = numv(n, 'SampleVolume', 1); c.gn = get(n, 'SampleVolume'); c.warp = val(n, 'IsWarped', 'false') === 'true';
+      c.ls = numv(lp, 'LoopStart', 0); c.le = numv(lp, 'LoopEnd', 0); c.rs = numv(lp, 'StartRelative', 0); c.lo = val(lp, 'LoopOn', 'false') === 'true';
+      c.rate = Math.pow(2, (numv(n, 'PitchCoarse', 0) + numv(n, 'PitchFine', 0) / 100) / 12);
+      c.wm = []; if (c.warp && wm) { for (var q = 0; q < wm.c.length; q++) c.wm.push([parseFloat(at(wm.c[q], 'BeatTime')), parseFloat(at(wm.c[q], 'SecTime'))]); c.wm.sort(function (x, y) { return x[0] - y[0]; }); }
+      return c;
+    }
+    var T = get(L, 'Tracks');
+    for (i = 0; i < T.c.length; i++) { var art = { AudioTrack: 'audio', MidiTrack: 'midi', GroupTrack: 'group', ReturnTrack: 'return' }[T.c[i].n]; if (!art) continue; var t = track(T.c[i], art); S.tracks.push(t); S.byId[t.id] = t; if (art === 'return') { t.ri = rets.length; rets.push(t); } }
+    S.main = track(mainN, 'main'); S.byId.main = S.main; S.rets = rets;
+    S.pre = []; if (sp) for (i = 0; i < sp.c.length; i++) S.pre.push(at(sp.c[i], 'Value') === 'true');
+    // Tempo
+    var tempo = get(mainN, 'DeviceChain/Mixer/Tempo'), tk = kurve(mainN, at(get(tempo, 'AutomationTarget'), 'Id'));
+    S.sec = zeit(tk ? tk.pts : [{ t: 0, v: numv(tempo, 'Manual', 120) }]);
+    S.takt = 4; var tsn = get(L, 'MainTrack/DeviceChain/Mixer/TimeSignature') || get(mainN, 'DeviceChain/Mixer/TimeSignature'), sig = numv(tsn, 'Manual', 201); if (sig >= 0 && sig < 495) S.takt = (sig % 99 + 1) * 4 / Math.pow(2, Math.floor(sig / 99));
+    // Locators, dazu AbleSet-Spur „SECTIONS“ (Clips statt Locators)
+    var mk = [], seen = {}, list = [], lo = get(L, 'Locators/Locators') || get(L, 'Locators');
+    function marke(time, nm, nurSection) {
+      var k = nurSection ? 'section' : locKind(nm); if (k === 'ignore' || !nm && nurSection) return; var cn = cleanName(nm);
+      mk.push({ time: time, kind: k, name: cn, song: k === 'section' ? sectionSong(nm) : '', skip: k === 'section' && /(^|\s)\+SKIP\b/i.test(nm) ? 1 : 0, fin: k === 'section' && /(^|\s)\+END\b/i.test(nm) ? 1 : 0 });
+      if (k === 'song') list.push({ name: cn || 'Song', time: time });
+    }
+    if (lo) for (i = 0; i < lo.c.length; i++) if (lo.c[i].n === 'Locator') marke(numv(lo.c[i], 'Time', 0), val(lo.c[i], 'Name', ''));
+    for (i = 0; i < S.tracks.length; i++) if (/^\W*sections?\b/i.test(S.tracks[i].name)) for (j = 0; j < S.tracks[i].clips.length; j++) marke(S.tracks[i].clips[j].a, S.tracks[i].clips[j].name, 1);
+    mk.sort(function (x, y) { return x.time - y.time; }); list.sort(function (x, y) { return x.time - y.time; });
+    for (i = 0; i < list.length; i++) {
+      var b = list[i].name; if (seen['n' + b]) { seen['n' + b]++; list[i].name = b + ' (' + seen['n' + b] + ')'; } else seen['n' + b] = 1;
+      list[i].end = 1e12; for (j = 0; j < mk.length; j++) if (mk[j].time > list[i].time + 0.001 && mk[j].kind !== 'section') { list[i].end = mk[j].time; break; }
+    }
+    S.cues = list; S.marks = mk; wege(S); return S;
+  }
+  // Beats -> Sekunden und zurück, mit Tempo-Automation (Rampen linear im Tempo)
+  function zeit(p) {
+    var q = [], i; for (i = 0; i < p.length; i++) q.push({ t: Math.max(p[i].t, -1e5), v: p[i].v });
+    var s = [0]; for (i = 1; i < q.length; i++) s.push(s[i - 1] + stueck(q[i - 1], q[i], q[i].t));
+    function stueck(a, b, t) { var d = t - a.t; if (d <= 0) return 0; var k = b && b.t > a.t ? (b.v - a.v) / (b.t - a.t) : 0; return Math.abs(k) < 1e-9 ? 60 * d / a.v : 60 / k * Math.log((a.v + k * d) / a.v); }
+    function f(t) { if (t <= q[0].t) return 60 * (t - q[0].t) / q[0].v; var i = 0, h = q.length; while (i < h) { var m = (i + h) >> 1; if (q[m].t <= t) i = m + 1; else h = m; } i--; return s[i] + stueck(q[i], q[i + 1], t); }
+    f.bpm = function (t) { return 60 / Math.max(1e-6, (f(t + 0.01) - f(t)) / 0.01); };
+    return f;
+  }
+
+  /* ---- Wege: wie kommt eine Stem-Spur nach draußen, und wo gehört die Automation hin? ---- */
+  function wege(S) {
+    var i, j, st = [];
+    function hilfe(t) { return isHelper(t.name); }
+    function extern(z) { return /External/.test(z || ''); }
+    function klettere(t, pfad, tief, out) {   // alle Wege ab Spur t (pfad = Regler auf dem Weg, faktor = Sends)
+      if (!t || tief > 8) return;
+      var p = pfad.k.concat([t.id]), z = t.ziel, m;
+      for (var s = 0; s < t.sends.length && s < S.rets.length; s++) if (t.sends[s].v > 0.001) { var R = S.rets[s]; if (R === t) continue; klettere(R, { k: S.pre[s] ? pfad.k : p, f: pfad.f * t.sends[s].v, pre: pfad.pre || S.pre[s] }, tief + 1, out); }
+      if (/GroupTrack/.test(z)) klettere(S.byId[t.parent], { k: p, f: pfad.f, pre: pfad.pre }, tief + 1, out);
+      else if ((m = /Track\.(\d+)/.exec(z)) && S.byId[m[1]]) klettere(S.byId[m[1]], { k: p, f: pfad.f, pre: pfad.pre }, tief + 1, out);
+      else if (/AudioOut\/(Main|Master)/.test(z) && t.art !== 'main') klettere(S.main, { k: p, f: pfad.f, pre: pfad.pre }, tief + 1, out);
+      else if (extern(z) || t.art === 'main') out.push({ k: p, f: pfad.f, pre: pfad.pre, ende: t.id });
+    }
+    function aus(t) { while (t) { if (!t.on && !t.onK || hilfe(t)) return true; t = /GroupTrack/.test(t.ziel) || S.byId[t.parent] ? S.byId[t.parent] : null; } return false; }
+    for (i = 0; i < S.tracks.length; i++) {
+      var t = S.tracks[i]; if (t.art !== 'audio' && t.art !== 'midi' || !t.clips.length) continue;
+      t.wege = []; if (aus(t)) continue;
+      klettere(t, { k: [], f: 1, pre: false }, 0, t.wege);
+      t.wege = t.wege.filter(function (w) { return !w.k.some(function (k) { var x = S.byId[k]; return !x.on && !x.onK || x.art === 'return' && hilfe(x); }); });
+      if (t.wege.length) st.push(t);
+    }
+    S.stems = st;
+    // Kandidaten: (A) Return-Spuren mit eigenem Ausgang, (B) oberste Gruppen/Spuren, (C) dazu der Main
+    var ret = {}, top = {}, alle = {}, name = function (o) { return Object.keys(o); };
+    st.forEach(function (t) {
+      t.wege.forEach(function (w) { var e = S.byId[w.ende]; alle[e.id] = 1; if (e.art === 'return') ret[e.id] = 1; });
+      var k = t; while (/GroupTrack/.test(k.ziel) && S.byId[k.parent]) k = S.byId[k.parent]; var m = /Track\.(\d+)/.exec(k.ziel); if (m && S.byId[m[1]]) { k = S.byId[m[1]]; while (/GroupTrack/.test(k.ziel) && S.byId[k.parent]) k = S.byId[k.parent]; } top[k.id] = 1;
+    });
+    S.wahl = { ausgang: name(ret), gruppen: name(top), alle: name(alle) };
+    function gut(z) { return z.length && st.every(function (t) { return t.wege.some(function (w) { return trifft(w, z) === 1; }) && !t.wege.some(function (w) { return trifft(w, z) > 1; }); }); }
+    S.art = gut(S.wahl.ausgang) ? 'ausgang' : gut(S.wahl.gruppen) && st.every(function (t) { return t.wege.every(function (w) { return trifft(w, S.wahl.gruppen) === 1; }); }) ? 'gruppen' : 'alle';
+    S.ziele = S.wahl[S.art].slice();
+  }
+  function trifft(w, z) { var n = 0; for (var i = 0; i < w.k.length; i++) if (z.indexOf(w.k[i]) >= 0) n++; return n; }
+  // Spuren, die mit den gewählten Zielen gar nicht oder doppelt geregelt würden
+  function luecken(S) {
+    var o = { ohne: [], doppelt: [] };
+    S.stems.forEach(function (t) { var n = t.wege.map(function (w) { return trifft(w, S.ziele); }); if (!n.some(function (x) { return x >= 1; })) o.ohne.push(t.name); if (n.some(function (x) { return x > 1; })) o.doppelt.push(t.name); });
+    return o;
+  }
+
+  function planen(S) {
+    cues = S.cues; marks = S.marks; sigNum = S.takt; split = S.split || (S.split = {}); dec = S.dec || (S.dec = {}); idx.clips = {};
+    stems = S.stems; stems.forEach(function (t) { idx.clips[t.id] = t.clips; });
+    buildPlan(); S.plan = plan; S.clip = {}; stems.forEach(function (t) { t.clips.forEach(function (c) { S.clip[c.id] = c; }); });
+    return plan;
+  }
+  function dateien(S) {   // welche Audiodateien werden gebraucht?
+    var o = {}, l = []; S.plan.units.forEach(function (u) { u.all.forEach(function (c) { var x = S.clip[c.id]; if (!x.aus && !o[x.f]) { o[x.f] = 1; l.push({ f: x.f, rel: x.rel, size: x.size }); } }); });
+    return l;
+  }
+
+  /* ---- Lautheit eines Songs aus den 100-ms-Blöcken seiner Dateien ---- */
+  function inhalt(c, S) {   // Sekunde in der Datei an der Stelle beat
+    if (!c.warp) { var s0 = S.sec(c.a); return function (b, sec) { return c.ls + c.rs + (sec - s0) * c.rate; }; }
+    var w = c.wm, len = c.le - c.ls;
+    return function (b) {
+      var p = c.ls + c.rs + (b - c.a); if (c.lo && len > 0.001 && p >= c.le) p = c.ls + (p - c.ls) % len;
+      if (w.length < 2) return w.length ? w[0][1] + (p - w[0][0]) * 0.5 : p * 0.5;
+      var i = 1; while (i < w.length - 1 && w[i][0] < p) i++;
+      return w[i - 1][1] + (p - w[i - 1][0]) * (w[i][1] - w[i - 1][1]) / Math.max(1e-9, w[i][0] - w[i - 1][0]);
+    };
+  }
+  function pegelAuf(S, t) {   // Verstärkung der Spur bis zum Ausgang (lautester gewählter Weg), als Funktion der Zeit
+    var ws = t.wege.filter(function (w) { return trifft(w, S.ziele) > 0; }); if (!ws.length) ws = t.wege;
+    var fest = !ws.some(function (w) { return w.k.some(function (k) { return S.byId[k].volK || S.byId[k].onK; }); });
+    function f(b) { var best = 0; for (var i = 0; i < ws.length; i++) { var g = ws[i].f; for (var j = 0; j < ws[i].k.length; j++) { var x = S.byId[ws[i].k[j]]; g *= x.volK ? wert(x.volK, b, 1) : x.vol; if (x.onK && wert(x.onK, b, 1) < 0.5) g = 0; } if (g > best) best = g; } return best; }
+    if (fest) { var v = f(0); return function () { return v; }; }
+    return f;
+  }
+  function rechne(S, u, daten) {
+    var r = { lv: -99, peak: -99, miss: [], midi: u.midi.length }, s0 = S.sec(u.ma), n = Math.max(1, Math.min(72000, Math.round((S.sec(u.mb) - s0) * 10))), beat = new Float64Array(n), sec = new Float64Array(n), P = new Float64Array(n), Q = new Float64Array(n), i, j, b = u.ma;
+    for (j = 0; j < n; j++) { sec[j] = s0 + (j + 0.5) * 0.1; for (i = 0; i < 6; i++) { var e = sec[j] - S.sec(b); if (Math.abs(e) < 1e-4) break; b += e * S.sec.bpm(b) / 60; } beat[j] = b; if (secSkipped(b)) P[j] = -1; }
+    u.all.forEach(function (c0) {
+      var c = S.clip[c0.id]; if (c.aus || c.m || ovl(c.a, c.b, u.ma, u.mb) <= 0.001) return;
+      var d = daten[c.f]; if (!d || d.bad) { if (r.miss.indexOf(c.name) < 0) r.miss.push(c.name); return; }
+      var pos = inhalt(c, S), g = pegelAuf(S, S.byId[c.tid]);
+      for (var j = 0; j < n; j++) { if (P[j] < 0 || beat[j] < c.a || beat[j] >= c.b) continue; var k = Math.floor(pos(beat[j], sec[j]) / d.seg); if (k < 0 || k >= d.p.length) continue; var v = c.gain * g(beat[j]); P[j] += d.p[k] * v * v; Q[j] += d.k[k] * d.k[k] * v * v; }
+    });
+    var h = {}, z = 0, sum = 0, cnt = 0, mq = 0;
+    for (j = 0; j < n; j++) {
+      if (P[j] < 0) { sum = 0; cnt = 0; continue; }
+      sum += P[j]; cnt++; if (cnt > 30) { sum -= P[j - 30]; cnt = 30; } if (Q[j] > mq) mq = Q[j];
+      if (cnt === 30 || j === n - 1 && !z) { var lv = sum > 1e-12 ? -0.691 + 10 * Math.log10(sum / cnt) : -99; if (lv > LO) { var q = Math.max(0, Math.min(BINS, Math.round((lv - LO) * 10))); h[q] = (h[q] || 0) + 1; z++; } }
+    }
+    r.lv = loudPart({ n: z, h: h }); r.peak = mq > 0 ? r1(10 * Math.log10(mq)) : -99; return r;
+  }
+
+  /* ---- Ziel und Betrag je Song ---- */
+  // opt: { ziel: Zahl oder null (automatisch), versatz: {key: dB}, wahl: {key: true|false} }
+  function bewerte(S, erg, opt) {
+    var us = S.plan.units.filter(function (u) { return hat(u) || u.midi.length; }), v = [], T;
+    function of(u) { return opt.versatz[u.key] || 0; }
+    function ok(u) { var e = erg[u.key]; return e && !e.miss.length && e.lv > -99; }
+    us.forEach(function (u) { if (ok(u)) v.push(erg[u.key].lv - of(u)); });
+    T = opt.ziel;
+    if (T === null || T === undefined) {
+      T = v.length ? median(v) : -14; var low = T;
+      us.forEach(function (u) { if (!ok(u)) return; var e = erg[u.key], top = e.lv - of(u) + SPITZE - e.peak; if (e.peak > -99 && top < low && !(top < e.lv - of(u) - 1)) low = top; });
+      T = r1(Math.max(T - 3, Math.floor(low * 10) / 10));
+    }
+    function reserve(u) {   // wie weit der Regler in diesem Song noch hoch kann
+      var l = 99; S.ziele.forEach(function (z) { var t = S.byId[z], m = t.vol; if (t.volK) { m = wert(t.volK, u.a, 1); t.volK.pts.forEach(function (p) { if (p.t > u.a && p.t < u.b - 1e-6) m = Math.max(m, p.v); }); } l = Math.min(l, FADERMAX - todb(m)); }); return l;
+    }
+    return { T: T, zeilen: us.map(function (u) {
+      var e = erg[u.key], z = { u: u, key: u.key, name: u.name, song: u.song, part: u.part, parts: u.parts, lv: e && !e.miss.length ? e.lv : -99, d: 0, st: 'offen', why: '', an: false, off: of(u) }, why = [], luft = reserve(u);
+      if (!e) return z;
+      if (e.miss.length) { z.st = 'fehlt'; z.why = 'nicht lesbar: ' + e.miss.slice(0, 3).join(', ') + (e.miss.length > 3 ? ' und ' + (e.miss.length - 3) + ' weitere' : ''); return z; }
+      if (e.lv <= -99) { z.st = 'stumm'; z.why = 'in den Dateien ist kein Ton'; return z; }
+      z.d = r1(T + z.off - e.lv); z.peak = e.peak;
+      if (Math.abs(z.d) < 0.25) { z.d = 0; z.st = 'passt'; return z; }
+      if (Math.abs(z.d) > SPRUNG) why.push('großer Sprung');
+      z.heiss = z.d > 0 && e.peak + z.d > SPITZE + 0.05; if (z.heiss) why.push('Spitze käme auf etwa ' + String(r1(e.peak + z.d)).replace('.', ',') + ' dBFS');
+      if (z.d > luft + 0.05) { z.voll = true; why.push('Fader am Anschlag, möglich sind nur +' + String(r1(Math.max(0, luft))).replace('.', ',') + ' dB'); z.d = r1(Math.max(0, luft)); }
+      z.pruefen = why.length > 0; if (u.midi.length) why.push('MIDI-Spur ' + u.midi.slice(0, 2).join(', ') + ' ist nicht eingerechnet');
+      z.why = why.join(' · '); z.an = opt.wahl[u.key] !== undefined ? opt.wahl[u.key] : !z.pruefen; z.st = z.pruefen && !z.an ? 'pruefen' : z.an ? 'aendern' : 'aus';
+      return z;
+    }) };
+  }
+
+  function hat(u) { return u.clips.length > 0 || u.all.some(function (c) { return c.q && c.q.length > 1 && c.u >= 0; }); }
+  /* ---- Schreiben: eine Stufe je Song auf die Ziel-Regler, sonst nichts. Ab dem Songanfang gilt für alles, was läuft, der
+     Pegel des neuen Songs (auch für Ausklang und durchlaufende Dateien): So bleibt die Balance immer erhalten, kein Clip
+     wird geändert. Klingt genau, als wäre jeder Clip am Songanfang geschnitten. ---- */
+  function entwurf(S, zeilen) {
+    var Z = zeilen.slice().sort(function (x, y) { return x.u.a - y.u.a; }), stufen = [];
+    var rand = Z.map(function (z) { var a = 1e12, b = -1; z.u.clips.forEach(function (c) { if (S.clip[c.id].aus) return; a = Math.min(a, c.a); b = Math.max(b, c.b); }); return { a: a > 1e11 ? z.u.a : a, b: b < 0 ? z.u.b : b }; });
+    Z.forEach(function (z, i) {   // Auftakt vor dem Songanfang: Stufe schon dort, wenn vom Song davor nichts mehr läuft
+      var vor = i ? Math.max(rand[i - 1].b, Z[i - 1].u.b === z.u.a ? z.u.a : -1e12) : -1e12, t = rand[i].a >= vor - 0.001 ? Math.min(rand[i].a, Math.max(vor, z.u.a)) : z.u.a;
+      stufen.push({ t: t, d: z.an ? z.d : 0, ende: Math.max(rand[i].b, z.u.b) });
+    });
+    // Clips außerhalb aller Songs bekommen 0 dB
+    var frei = []; S.stems.forEach(function (t) { t.clips.forEach(function (c) { if (!c.aus && !stufen.some(function (s) { return c.a < s.ende - 0.001 && c.b > s.t + 0.001; })) frei.push(c); }); });
+    frei.sort(function (x, y) { return x.a - y.a; }).forEach(function (c) { if (!stufen.some(function (s) { return s.frei && Math.abs(s.t - c.a) < 0.001; })) stufen.push({ t: c.a, d: 0, ende: c.b, frei: 1 }); });
+    return stufen.sort(function (x, y) { return x.t - y.t; });
+  }
+  function schreibe(S, zeilen) {
+    var st = entwurf(S, zeilen), edits = [], x = S.xml, nl = x.indexOf('\r\n') >= 0 ? '\r\n' : '\n', neuFmt = x.indexOf('AutomationTransformViewState') >= 0;
+    function lin(d) { return Math.pow(10, d / 20); }
+    function fmt(v) { return String(Number(Math.max(0.0003162277571, Math.min(1.99526238, v)).toPrecision(9))); }
+    S.ziele.forEach(function (zid) {
+      var t = S.byId[zid], alt = t.volK, out = [], i, k = 0, g = st.length ? st[0].d : 0;
+      if (st.length && st.every(function (s) { return s.d === 0; })) return;
+      function v(b, seite) { return alt ? wert(alt, b, seite) : t.vol; }
+      function altBis(b) { if (alt) while (k < alt.pts.length && alt.pts[k].t < b - 1e-9) { out.push([alt.pts[k].t, alt.pts[k].v * lin(g), alt.pts[k].a]); k++; } }
+      if (!alt) out.push([ANFANG, t.vol * lin(g)]);
+      for (i = 1; i < st.length; i++) { if (st[i].d === g) continue; altBis(st[i].t); out.push([st[i].t, v(st[i].t, -1) * lin(g)]); if (alt) while (k < alt.pts.length && Math.abs(alt.pts[k].t - st[i].t) <= 1e-9) k++; g = st[i].d; out.push([st[i].t, v(st[i].t, 1) * lin(g)]); }
+      altBis(1e15);
+      var zeile = out.map(function (o, n) { var rest = (o[2] || '').replace(/\s(Id|Time|Value)="[^"]*"/g, ''); return '<FloatEvent Id="' + n + '" Time="' + o[0] + '" Value="' + fmt(o[1]) + '"' + rest + ' />'; });
+      var es = get(t.node, 'AutomationEnvelopes/Envelopes'); if (!es) throw new Error('Automation von „' + t.name + '“ nicht gefunden');
+      var ls = x.lastIndexOf('\n', es.s) + 1, tab = x.slice(ls, es.s), T = function (n) { return nl + tab + '\t'.repeat(n); };
+      if (alt) { edits.push([alt.ev.s, alt.ev.e, '<Events>' + T(4) + zeile.join(T(4)) + T(3) + '</Events>']); return; }
+      var nr = es.c.reduce(function (m, c) { return Math.max(m, +at(c, 'Id') + 1); }, 0);
+      var env = T(1) + '<AutomationEnvelope Id="' + nr + '">' + T(2) + '<EnvelopeTarget>' + T(3) + '<PointeeId Value="' + t.volId + '" />' + T(2) + '</EnvelopeTarget>' + T(2) + '<Automation>' + T(3) + '<Events>' + T(4) + zeile.join(T(4)) + T(3) + '</Events>' +
+        (neuFmt ? T(3) + '<AutomationTransformViewState>' + T(4) + '<IsTransformPending Value="false" />' + T(4) + '<TimeAndValueTransforms />' + T(3) + '</AutomationTransformViewState>' : '') + T(2) + '</Automation>' + T(1) + '</AutomationEnvelope>';
+      if (es.c.length) { var last = es.c[es.c.length - 1].e; edits.push([last, last, env]); } else edits.push([es.s, es.e, '<Envelopes>' + env + nl + tab + '</Envelopes>']);
+    });
+    edits.sort(function (a, b) { return a[0] - b[0]; });
+    var teile = [], p = 0; edits.forEach(function (e) { teile.push(x.slice(p, e[0]), e[2]); p = e[1]; }); teile.push(x.slice(p));
+    return { xml: teile.join(''), stufen: st };
+  }
+
+  return { lade: lade, planen: planen, dateien: dateien, rechne: rechne, bewerte: bewerte, schreibe: schreibe, hat: hat, luecken: luecken, isHelper: isHelper, r1: r1 };
+})();
+</script>
+<script>// Oberfläche des Programms: Ordner wählen, Set lesen, Stems lokal auswerten, gepegelte Kopie speichern.
+// Es wird nichts hochgeladen: Alle Dateien liest der Browser direkt von der Festplatte.
+(function () {
+  'use strict';
+  var $ = function (i) { return document.getElementById(i); }, A = { phase: 'start', files: null, byName: null, dir: null, S: null, erg: {}, opt: null, daten: {}, sel: '', zielAuf: false, stop: false, msg: '', saved: '' };
+  function f1(v, s) { var r = Math.round(v * 10) / 10, t = Math.abs(r).toFixed(1).replace('.', ','); return (r < 0 ? '−' : s && r > 0 ? '+' : '') + t; }
+  function pl(n, a, b) { return n + ' ' + (n === 1 ? a : b); }
+  function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; }
+  function norm(s) { return String(s).normalize('NFC').toLowerCase(); }
+  function knopf(t, f, c) { var b = el('button', c || 'btn', t); b.type = 'button'; b.onclick = f; return b; }
+
+  /* ---- Ordner ---- */
+  async function waehlen() {
+    A.msg = '';
+    if (window.showDirectoryPicker) {
+      var d; A.waehlt = true; try { d = await showDirectoryPicker({ id: 'pegelcheck' }); } catch (e) { A.waehlt = false; if (e.name === 'AbortError') return; fehler('Der Ordner ließ sich nicht öffnen (' + e.message + ').'); return; }
+      A.waehlt = false; A.dir = d; await ordner(async function (add) { await lauf(d, '', add, 0); });
+    } else $('fi').click();
+  }
+  async function lauf(d, pfad, add, tief) {
+    for await (var h of d.values()) {
+      if (h.name[0] === '.') continue;
+      if (h.kind === 'file') { if (/\.(als|wav|wave|aif|aiff|aifc|flac|mp3|m4a|aac|ogg)$/i.test(h.name)) add(pfad + h.name, h, d); }
+      else if (tief < 12 && !(h.name === 'Ableton Project Info')) await lauf(h, pfad + h.name + '/', add, tief + 1);
+    }
+  }
+  $('fi').onchange = function () { var l = [].slice.call(this.files); this.value = ''; A.dir = null; ordner(async function (add) { l.forEach(function (f) { var p = (f.webkitRelativePath || f.name).split('/'); p.shift(); if (!p.some(function (x) { return x[0] === '.'; })) add(p.join('/') || f.name, f, null); }); }); };
+  async function ordner(fuell) {
+    A.phase = 'suche'; A.S = null; A.erg = {}; A.daten = {}; A.saved = ''; zeig();
+    A.files = {}; A.byName = {}; var sets = [];
+    try { await fuell(function (p, h, d) { var o = { p: p, h: h, d: d }; if (/\.als$/i.test(p)) { if (!/(^|\/)Backup\//.test(p)) sets.push(o); return; } A.files[norm(p)] = o; var n = norm(p.split('/').pop()); (A.byName[n] || (A.byName[n] = [])).push(o); }); }
+    catch (e) { fehler('Der Ordner ließ sich nicht lesen (' + e.message + ').'); return; }
+    for (var i = 0; i < sets.length; i++) { sets[i].file = await datei(sets[i]); }
+    sets.sort(function (a, b) { return b.file.lastModified - a.file.lastModified; }); A.sets = sets;
+    if (!sets.length) { fehler('In diesem Ordner liegt kein Ableton-Set. Wähl den Projektordner, in dem deine .als-Datei liegt.'); return; }
+    if (sets.length === 1) await oeffnen(sets[0]); else { A.phase = 'sets'; zeig(); }
+  }
+  function datei(o) { return o.h.getFile ? o.h.getFile() : Promise.resolve(o.h); }
+  function fehler(t) { A.phase = 'start'; A.msg = t; zeig(); }
+
+  async function oeffnen(o) {
+    A.set = o; A.phase = 'lesen'; A.erg = {}; A.daten = {}; A.saved = ''; A.sel = ''; zeig(); await new Promise(function (r) { setTimeout(r, 40); });
+    try {
+      var f = await datei(o), kopf = new Uint8Array(await f.slice(0, 2).arrayBuffer()), st = f.stream(); if (kopf[0] === 31 && kopf[1] === 139) st = st.pipeThrough(new DecompressionStream('gzip'));
+      A.S = PC.lade(await new Response(st).text()); A.opt = { ziel: null, versatz: {}, wahl: {} }; A.ref = ''; PC.planen(A.S);
+      A.praefix = o.p.indexOf('/') >= 0 ? o.p.slice(0, o.p.lastIndexOf('/') + 1) : '';
+    } catch (e) { fehler('Das Set ließ sich nicht lesen (' + e.message + ').'); return; }
+    if (!A.S.plan.units.length) { fehler('Keine Songs gefunden. Setz in Live einen Locator auf jeden Songanfang, wie für AbleSet, und speichere das Set.'); return; }
+    if (!A.S.stems.length) { fehler('Keine Spuren gefunden, die nach draußen gehen.'); return; }
+    await pruefen();
+  }
+
+  /* ---- Stems auswerten ---- */
+  function finde(d) {
+    var o = A.files[norm(A.praefix + d.rel)] || A.files[norm(d.rel)]; if (o) return o;
+    var l = A.byName[norm(d.f.split('/').pop())] || []; return l.length === 1 ? l[0] : null;   // verschoben: nur nehmen, wenn eindeutig
+  }
+  var url = URL.createObjectURL(new Blob([$('audio').textContent + '\nonmessage=async function(e){var f=e.data.f;try{var r=await pcAnalyse(function(a,b){return f.slice(a,b).arrayBuffer()},f.size);postMessage({i:e.data.i,r:r},r?[r.p.buffer,r.k.buffer]:[])}catch(x){postMessage({i:e.data.i,bad:String(x&&x.message||x)})}}'], { type: 'text/javascript' }));
+  var filter = new Function($('audio').textContent + ';return pcFilter')();
+  async function entpacken(f) {   // FLAC, MP3, M4A: der Browser entpackt
+    var b = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await f.arrayBuffer()), F = filter(48000), ch = b.numberOfChannels > 1 ? 2 : 1, L = b.getChannelData(0), R = ch > 1 ? b.getChannelData(1) : null;
+    for (var o = 0; o < b.length; o += 480000) { var n = Math.min(480000, b.length - o), x = new Float32Array(n * ch); for (var i = 0; i < n; i++) { x[i * ch] = L[o + i]; if (R) x[i * ch + 1] = R[o + i]; } F.push(x, ch); }
+    return F.ende();
+  }
+  var dbp = new Promise(function (ok) { try { var q = indexedDB.open('pegelcheck', 1); q.onupgradeneeded = function () { q.result.createObjectStore('d'); }; q.onsuccess = function () { ok(q.result); }; q.onerror = function () { ok(null); }; } catch (e) { ok(null); } });
+  async function merk(k, v) { var d = await dbp; if (!d) return null; return new Promise(function (ok) { try { var s = d.transaction('d', v ? 'readwrite' : 'readonly').objectStore('d'), q = v ? s.put(v, k) : s.get(k); q.onsuccess = function () { ok(q.result); }; q.onerror = function () { ok(null); }; } catch (e) { ok(null); } }); }
+  async function pruefen() {
+    var l = PC.dateien(A.S).filter(function (d) { return !A.daten[d.f] || A.daten[d.f].bad; }), nw = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1, l.length)), next = 0, total = 0, done = 0, t0 = Date.now(), jobs = [], i;
+    A.phase = 'pruefen'; A.stop = false; A.pct = 0; A.info = ''; zeig();
+    for (i = 0; i < l.length; i++) { var o = finde(l[i]), f = null; try { f = o && await datei(o); } catch (e) {} if (f) { total += f.size; jobs.push({ d: l[i], f: f }); } else A.daten[l[i].f] = { bad: 'fehlt' }; }
+    async function arbeiter() {
+      var w = new Worker(url);
+      while (next < jobs.length && !A.stop) {
+        var j = jobs[next++], key = '1|' + j.d.f + '|' + j.f.size + '|' + j.f.lastModified, r = await merk(key), neu = !r;
+        if (!r) {
+          var m = await new Promise(function (ok) { w.onmessage = function (e) { ok(e.data); }; w.onerror = function (e) { ok({ bad: e.message }); }; w.postMessage({ i: 0, f: j.f }); });
+          r = m.r; if (!r && !m.bad) { try { r = await entpacken(j.f); } catch (e) { m.bad = String(e); } }
+          if (r) merk(key, r); else { console.warn('Pegel-Check: nicht lesbar', j.d.f, m.bad); r = { bad: 'nicht lesbar' }; }
+        }
+        A.daten[j.d.f] = r; done += j.f.size; A.pct = 100 * done / Math.max(1, total);
+        var rest = (Date.now() - t0) / done * (total - done) / 1000; A.info = 'Datei ' + Math.min(jobs.length, next) + ' von ' + jobs.length + (Date.now() - t0 > 3000 && done < total ? ' · noch ca. ' + (rest < 90 ? Math.max(1, Math.round(rest)) + ' s' : Math.round(rest / 60) + ' min') : ''); balken();
+      }
+      w.terminate();
+    }
+    await Promise.all(Array.from({ length: nw }, arbeiter));
+    if (A.stop) { A.phase = 'halt'; zeig(); return; }
+    rechnen(); A.phase = 'liste'; zeig();
+  }
+  function rechnen() { A.erg = {}; A.S.plan.units.forEach(function (u) { if (PC.hat(u)) A.erg[u.key] = PC.rechne(A.S, u, A.daten); }); }
+  function neuPlanen() { PC.planen(A.S); if (PC.dateien(A.S).some(function (d) { return !A.daten[d.f]; })) { pruefen(); return; } rechnen(); A.saved = ''; zeig(); }
+
+  /* ---- Kopie speichern ---- */
+  async function speichern() {
+    if (A.saving) return; A.saving = true;
+    try {
+      var b = PC.bewerte(A.S, A.erg, A.opt), w = PC.schreibe(A.S, b.zeilen), basis = A.set.p.split('/').pop().replace(/\.als$/i, '').replace(/ \(gepegelt( \d+)?\)$/, ''), name = basis + ' (gepegelt).als', i, daten;
+      // gleich nach dem Klick fragen: später lässt der Browser die Frage nicht mehr zu
+      if (A.set.d && A.set.d.requestPermission && await A.set.d.requestPermission({ mode: 'readwrite' }) !== 'granted') throw new Error('Speichern im Projektordner wurde nicht erlaubt');
+      daten = await new Response(new Blob([w.xml]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
+      // Gegenprobe: Kopie wieder einlesen und nachrechnen, bevor sie auf der Platte landet
+      var T = PC.lade(w.xml); T.split = A.S.split; T.dec = A.S.dec; T.ziele = A.S.ziele; PC.planen(T);
+      var schief = b.zeilen.filter(function (z) { if (z.lv <= -99) return false; var u = T.plan.units.filter(function (x) { return x.key === z.key; })[0], n = u && PC.rechne(T, u, A.daten); return !n || Math.abs(n.lv - z.lv - (z.an ? z.d : 0)) > 0.35; });
+      PC.planen(A.S);
+      if (schief.length) throw new Error('Gegenprobe stimmt nicht bei ' + schief.map(function (z) { return z.name; }).join(', '));
+      if (A.set.d && A.set.d.requestPermission) {
+        for (i = 2; i < 99; i++) { try { await A.set.d.getFileHandle(name); name = basis + ' (gepegelt ' + i + ').als'; } catch (e) { break; } }   // nie überschreiben
+        var h = await A.set.d.getFileHandle(name, { create: true }), s = await h.createWritable(); await s.write(daten); await s.close(); A.saved = name; A.savedSub = 'Liegt im Projektordner neben deinem Original.';
+      } else {
+        var a = el('a'); a.href = URL.createObjectURL(daten); a.download = name; a.click(); A.saved = name; A.savedSub = 'Liegt in deinen Downloads. Leg die Datei in den Projektordner neben dein Original.';
+      }
+      A.msg = '';
+    } catch (e) { A.msg = 'Nicht gespeichert: ' + e.message; }
+    A.saving = false; zeig(); scrollTo(0, 0);
+  }
+
+  /* ---- Anzeige ---- */
+  function balken() { $('bar').firstChild.style.width = (A.pct || 0) + '%'; $('big').textContent = 'Lese die Stems … ' + Math.round(A.pct || 0) + ' %'; $('sub').textContent = A.info; }
+  function zeig() {
+    var big = $('big'), sub = $('sub'), bt = $('btns'), b = null; ['btns', 'sets', 'hin', 'list', 'zp', 'wo'].forEach(function (x) { $(x).textContent = ''; }); $('ver').hidden = A.phase !== 'start'; big.className = ''; sub.className = '';
+    $('bar').hidden = A.phase !== 'pruefen'; $('zp').hidden = true; $('ziel').hidden = A.phase !== 'liste'; $('wo').hidden = A.phase !== 'liste';
+    if (A.phase === 'start') { big.textContent = 'Dein Set, gleich laut'; sub.textContent = A.msg || 'Wähl deinen Ableton-Projektordner. Alles bleibt auf deinem Rechner, dein Original wird nicht verändert.'; if (A.msg) sub.className = 'warn'; bt.append(knopf('Projektordner wählen', waehlen)); return; }
+    if (A.phase === 'suche') { big.textContent = 'Suche Dateien …'; sub.textContent = ''; return; }
+    if (A.phase === 'lesen') { big.textContent = 'Lese das Set …'; sub.textContent = A.set.p; return; }
+    if (A.phase === 'sets') {
+      big.textContent = 'Welches Set?'; sub.textContent = 'Im Ordner liegen ' + A.sets.length + ' Sets. Das zuletzt gespeicherte steht oben.'; var li = $('sets'); li.style.marginTop = '36px';
+      A.sets.forEach(function (o) { var r = el('div', 'row'), k = knopf('', function () { oeffnen(o); }, ' '); k.className = ''; k.append(el('span', 'n', o.p.replace(/\.als$/i, '')), el('span', 'l', new Date(o.file.lastModified).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }))); r.append(k); li.append(r); }); return;
+    }
+    if (A.phase === 'pruefen') { balken(); bt.append(knopf('Anhalten', function () { A.stop = true; }, 'btn q')); return; }
+    if (A.phase === 'halt') { big.textContent = 'Angehalten'; sub.textContent = 'Was schon gelesen ist, bleibt gemerkt.'; bt.append(knopf('Weiter', pruefen)); return; }
+    b = PC.bewerte(A.S, A.erg, A.opt); var Z = b.zeilen, n = function (s) { return Z.filter(function (z) { return z.st === s; }).length; }, an = n('aendern'), fe = n('fehlt') + n('stumm') + n('offen'), pr = n('pruefen'), frei = Z.filter(function (z) { return z.pruefen && z.an; }), voll = Z.filter(function (z) { return z.voll && (z.an || z.st === 'pruefen'); }).length, hot = Z.filter(function (z) { return z.heiss && (z.an || z.st === 'pruefen'); }).length;
+    if (A.saved) { big.textContent = 'Kopie gespeichert'; big.className = 'ok'; sub.textContent = '„' + A.saved + '“. ' + A.savedSub; }
+    else if (an) { big.textContent = pl(an, 'Song wird', 'Songs werden') + ' angepasst'; sub.textContent = [n('passt') ? n('passt') + ' passen' : '', pr ? pr + ' prüfen' : '', hot ? (hot === 1 ? '1 könnte' : hot + ' könnten') + ' übersteuern' : '', voll ? voll + ' am Fader-Anschlag (Ziel nicht ganz erreicht)' : '', fe ? fe + ' nicht lesbar' : ''].filter(Boolean).join(' · '); }
+    else { big.textContent = pr || fe ? pl(pr + fe, 'Song', 'Songs') + ' prüfen' : 'Alles passt'; if (!pr && !fe) big.className = 'ok'; sub.textContent = [n('passt') ? n('passt') + ' passen' : '', hot ? (hot === 1 ? '1 könnte' : hot + ' könnten') + ' übersteuern' : '', voll ? voll + ' am Fader-Anschlag (Ziel nicht ganz erreicht)' : ''].filter(Boolean).join(' · '); }
+    if (A.msg) { sub.textContent = A.msg; sub.className = 'warn'; }
+    if (A.saved) bt.append(knopf('Anderes Set', function () { A.phase = 'start'; A.msg = ''; zeig(); }, 'btn q')); else if (an) { var L = PC.luecken(A.S), k = knopf('Gepegelte Kopie speichern', speichern); k.disabled = !A.S.ziele.length || L.doppelt.length > 0; if (k.disabled) k.style.opacity = .4; bt.append(k); }
+    if (!A.saved && pr) bt.append(knopf(pr === 1 ? 'Song übernehmen' : 'Alle ' + pr + ' übernehmen', function () { Z.forEach(function (z) { if (z.st === 'pruefen') A.opt.wahl[z.key] = true; }); zeig(); }, an ? 'btn q' : 'btn'));
+    else if (!A.saved && frei.length) bt.append(knopf('Freigabe zurücknehmen', function () { frei.forEach(function (z) { delete A.opt.wahl[z.key]; }); zeig(); }, 'lk m'));
+    $('ziel').textContent = 'Ziel ' + f1(b.T) + ' LUFS · ' + (A.opt.ziel === null ? 'Auto' : A.ref ? 'wie „' + A.ref + '“' : 'fest'); $('ziel').onclick = function () { A.zielAuf = !A.zielAuf; zeig(); };
+    if (A.zielAuf) { var zp = $('zp'); zp.hidden = false; var set = function (v) { A.opt.ziel = v; A.ref = ''; A.saved = ''; zeig(); }; if (A.opt.ziel !== null) zp.append(knopf('Auto', function () { set(null); }, 'lk')); zp.append(knopf('−', function () { set(PC.r1(b.T - .5)); }, 's'), el('span', '', f1(b.T) + ' LUFS'), knopf('+', function () { set(PC.r1(b.T + .5)); }, 's')); }
+    // Hinweise
+    var H = $('hin'); function hin(t, l) { var d = el('div', '', t); if (l) { d.append(el('br')); l.forEach(function (x) { d.append(knopf(x[0], x[1], 'lk' + (x[2] ? ' m' : ''))); }); } H.append(d); }
+    var lu = PC.luecken(A.S); if (lu.ohne.length) hin('Ohne Automation: ' + lu.ohne.slice(0, 4).join(', ') + (lu.ohne.length > 4 ? ' und ' + (lu.ohne.length - 4) + ' weitere' : '') + '. Diese Spuren laufen an den gewählten Zielspuren vorbei.'); if (lu.doppelt.length) hin('Doppelt geregelt: ' + lu.doppelt.slice(0, 4).join(', ') + '. Bitte unten weniger Zielspuren wählen.');
+    A.S.plan.quest.forEach(function (q) {
+      if (q.kind === 'medley') hin('„' + q.song + '“ könnte ein Medley aus ' + q.n + ' Songs sein. Zählt als ein Song.', [['Aufteilen', function () { A.S.split[q.song] = 'medley'; neuPlanen(); }], ['Passt so', function () { A.S.split[q.song] = 'eins'; neuPlanen(); }, 1]]);
+    });
+    // Liste
+    var li2 = $('list'), prev = null;
+    Z.forEach(function (z) {
+      if (z.parts > 1 && z.song !== prev) li2.append(el('div', 'grp', z.song + ' · ' + z.parts + ' Songs')); prev = z.parts > 1 ? z.song : null;
+      var r = el('div', 'row' + (z.parts > 1 ? ' kid' : '')), k = knopf('', function () { A.sel = A.sel === z.key ? '' : z.key; zeig(); }, ' '); k.className = ''; k.setAttribute('aria-expanded', A.sel === z.key);
+      var t = z.st === 'passt' ? ['✓ passt', 'ok'] : z.st === 'aendern' ? [f1(z.d, 1) + ' dB', ''] : z.st === 'pruefen' ? [f1(z.d, 1) + ' dB prüfen', 'w'] : z.st === 'aus' ? ['bleibt so', 'f'] : [z.st === 'stumm' ? 'kein Ton' : 'nicht lesbar', 'w'];
+      k.append(el('span', 'n', z.name), el('span', 'l', z.lv > -99 ? f1(z.lv) + ' LUFS' : ''), el('span', 'd ' + t[1], t[0])); r.append(k);
+      if (A.sel === z.key) {
+        var d = el('div', 'det'); if (z.why) d.append(el('p', z.st === 'aendern' ? '' : 'w', z.why));
+        var neu = function (f) { return function () { f(); A.saved = ''; zeig(); }; };
+        if (z.st === 'pruefen' || z.st === 'aus') d.append(knopf('Trotzdem anpassen', neu(function () { A.opt.wahl[z.key] = true; }), 'lk')); if (z.st === 'aendern') d.append(knopf('Nicht anpassen', neu(function () { A.opt.wahl[z.key] = false; }), 'lk'));
+        if (z.lv > -99) { d.append(knopf('Als Referenz', neu(function () { A.opt.ziel = PC.r1(z.lv - z.off); A.ref = z.name; }), 'lk')); }
+        if (z.parts > 1) d.append(knopf('Kein Medley', function () { A.S.split[z.song] = 'eins'; neuPlanen(); }, 'lk')); else if (A.S.split[z.song] === 'eins') d.append(knopf('Doch Medley?', function () { delete A.S.split[z.song]; neuPlanen(); }, 'lk'));
+        if (z.lv > -99) { var s = el('span', 'st'), v = function (x) { return neu(function () { A.opt.versatz[z.key] = Math.max(-12, Math.min(12, PC.r1(z.off + x))); }); }, mi = knopf('−', v(-.5), ' '), plu = knopf('+', v(.5), ' '); mi.setAttribute('aria-label', 'leiser'); plu.setAttribute('aria-label', 'lauter'); s.append(el('span', '', 'Versatz'), mi, el('span', '', f1(z.off, 1) + ' dB'), plu); d.append(s); }
+        r.append(d);
+      }
+      li2.append(r);
+    });
+    // Wohin kommt die Automation?
+    var W = $('wo'), S = A.S, alle = {}; ['ausgang', 'gruppen', 'alle'].forEach(function (a) { S.wahl[a].forEach(function (x) { alle[x] = 1; }); });
+    W.append(el('summary', '', 'Automation kommt auf: ' + (S.ziele.map(function (x) { return S.byId[x].name; }).join(', ') || 'keine Spur')));
+    Object.keys(alle).forEach(function (x) { var l = el('label'), c = el('input'); c.type = 'checkbox'; c.checked = S.ziele.indexOf(x) >= 0; c.onchange = function () { S.ziele = c.checked ? S.ziele.concat([x]) : S.ziele.filter(function (y) { return y !== x; }); A.saved = ''; A.woAuf = true; rechnen(); zeig(); }; var t = S.byId[x]; l.append(c, t.name + (t.art === 'return' ? ' (Return-Spur)' : t.art === 'main' ? ' (Summe)' : t.art === 'group' ? ' (Gruppe)' : '')); W.append(l); });
+    W.open = !!A.woAuf; W.ontoggle = function () { A.woAuf = W.open; };
+    var fx = {}; S.stems.forEach(function (t) { t.wege.forEach(function (w) { w.k.forEach(function (k) { if (S.byId[k].dev.length) fx[S.byId[k].name] = 1; }); }); }); fx = Object.keys(fx); if (fx.length) W.append(el('p', '', 'Effekte auf ' + fx.slice(0, 5).join(', ') + (fx.length > 5 ? ' und ' + (fx.length - 5) + ' weiteren Spuren' : '') + ' sind nicht eingerechnet.'));
+  }
+  zeig(); window.PCseite = A;
+})();
+</script>
+</body></html>
