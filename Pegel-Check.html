@@ -1,34 +1,36 @@
 <!doctype html>
-<html lang="de"><head><meta charset="utf-8"><title>Pegel-Check</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-d5mzXsBaGy+XhxNpypSbXOmOh0E9CKIrQFzlNsOthnY=' 'sha256-PlLdU4yRnK64KDGrAh6Lw4k8LtU25JOXcKnMdgEPBLw=' 'sha256-dfeWBgt7l2m7O/O+uNp0Clo374uVvQXWKWKeQuJ6muQ=' blob:; worker-src blob:; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'"><title>Pegel-Check</title><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-:root{--fg:#f5f5f7;--mut:#a1a1a6;--faint:#6e6e73;--line:#1c1c1e;--pan:#1c1c1e;--acc:#4d88ff;--btn:#2f74ff;--ok:#30d158;--warn:#ff9f0a;color-scheme:dark}
-*{box-sizing:border-box}body{margin:0;background:#000;color:var(--fg);font:15px/1.45 Inter,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
-main{max-width:860px;margin:0 auto;padding:36px 28px 90px}header{display:flex;gap:9px;align-items:baseline;margin-bottom:64px}header b{font-size:17px}header span,.mut{color:var(--mut)}
-#ziel{margin-left:auto;background:none;border:0;color:var(--mut);font:inherit;font-size:14px;cursor:pointer;padding:4px 0}
-h1{font-size:40px;line-height:1.12;letter-spacing:-.022em;margin:0 0 8px;text-wrap:balance}h1.ok{color:var(--ok)}.top{display:flex;gap:28px;align-items:center;flex-wrap:wrap}.top>div:first-child{flex:1 1 340px}
-#sub{color:var(--mut);margin:0}#sub.warn{color:var(--warn)}
-.btn{background:var(--btn);color:#fff;border:0;border-radius:11px;font:600 15px Inter,-apple-system,"Segoe UI",sans-serif;padding:13px 24px;cursor:pointer;white-space:nowrap}.btn.q{background:var(--pan);color:var(--fg)}
+:root{--fg:#f5f5f7;--mut:#a1a1a6;--faint:#828288;--line:#1c1c1e;--pan:#1c1c1e;--acc:#4d88ff;--btn:#1f63ff;--ok:#30d158;--warn:#ff9f0a;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:#000;color:var(--fg);font:0.9375rem/1.45 Inter,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:860px;margin:0 auto;padding:36px 28px 90px}header{display:flex;flex-wrap:wrap;gap:0 9px;align-items:baseline;margin-bottom:64px}header b{font-size:1.0625rem}header span,.mut{color:var(--mut)}
+#ziel{margin-left:auto;text-align:right;background:none;border:0;color:var(--mut);font:inherit;font-size:0.875rem;cursor:pointer;padding:4px 0}
+h1{overflow-wrap:break-word;font-size:min(2.5rem,10vw);line-height:1.12;letter-spacing:-.022em;margin:0 0 8px;text-wrap:balance}h1.ok{color:var(--ok)}.top{display:flex;gap:28px;align-items:center;flex-wrap:wrap}.top>div:first-child{flex:1 1 340px;min-width:0}
+#sub{color:var(--mut);margin:0}p,#hin div{text-wrap:pretty;overflow-wrap:break-word}#sub.warn{color:var(--warn)}
+.btn{background:var(--btn);color:#fff;border:0;border-radius:11px;font:600 0.9375rem Inter,-apple-system,"Segoe UI",sans-serif;padding:13px 24px;cursor:pointer;white-space:nowrap;max-width:100%}.btn.q{background:var(--pan);color:var(--fg)}
 button:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:6px}
-#btns{display:flex;flex-direction:column;gap:10px;align-items:stretch}#btns .lk{margin:0;text-align:center}
+#btns{max-width:100%;display:flex;flex-direction:column;gap:10px;align-items:stretch}#btns .lk{margin:0;text-align:center}
 #bar{height:5px;border-radius:3px;background:#2c2c2e;margin:28px 0 0;overflow:hidden}#bar i{display:block;height:100%;background:var(--acc);width:0}
-.lk{background:none;border:0;padding:6px 0;margin-right:20px;color:var(--acc);font:600 13.5px Inter,-apple-system,"Segoe UI",sans-serif;cursor:pointer}.lk.m{color:var(--mut)}
-#hin{margin-top:36px}#hin div{padding-left:16px;position:relative;margin-bottom:14px;font-size:14px}#hin div:before{content:"";position:absolute;left:0;top:7px;width:7px;height:7px;border-radius:50%;background:var(--warn)}
-#list{margin-top:36px}.grp{color:var(--mut);font-size:13px;font-weight:600;padding:18px 0 6px}.row{border-bottom:1px solid var(--line)}.row.kid{padding-left:18px}
-.row>button{display:flex;width:100%;gap:16px;align-items:center;background:none;border:0;color:inherit;font:inherit;text-align:left;padding:12px 0;cursor:pointer}.row .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .l{color:var(--mut);font-size:13.5px;font-variant-numeric:tabular-nums}.row .d{min-width:118px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
-.d.ok{color:var(--ok)}.d.w{color:var(--warn)}.d.f{color:var(--faint)}.det{padding:0 0 14px;font-size:13.5px;color:var(--mut)}.det p{margin:0 0 4px}.det .w{color:var(--warn)}.st{display:inline-flex;align-items:center;gap:10px}.st button,#zp button.s{width:28px;height:28px;border-radius:7px;border:0;background:var(--pan);color:var(--fg);font:600 16px/1 sans-serif;cursor:pointer}
-#wo{margin-top:34px;font-size:14px;color:var(--mut)}#wo label{display:block;padding:5px 0;color:var(--fg)}#wo summary{cursor:pointer}#wo input{accent-color:var(--btn);margin-right:9px}
-#zp{display:flex;gap:12px;align-items:center;justify-content:flex-end;margin:-50px 0 36px;font-size:14px}
-#ver{position:fixed;left:0;right:0;bottom:18px;margin:0;text-align:center;font-size:12.5px;color:var(--faint)}
+.lk{background:none;border:0;padding:6px 0;margin-right:20px;color:var(--acc);font:600 0.8438rem Inter,-apple-system,"Segoe UI",sans-serif;cursor:pointer}.lk.m{color:var(--mut)}
+#hin{margin-top:36px}#hin div{padding-left:16px;position:relative;margin-bottom:14px;font-size:0.875rem}#hin div:before{content:"";position:absolute;left:0;top:7px;width:7px;height:7px;border-radius:50%;background:var(--warn)}
+#list{margin-top:36px}.grp{color:var(--mut);font-size:0.8125rem;font-weight:600;padding:18px 0 6px}.row{border-bottom:1px solid var(--line)}.row.kid{padding-left:18px}
+.row>button{display:flex;flex-wrap:wrap;width:100%;gap:2px 16px;align-items:center;background:none;border:0;color:inherit;font:inherit;text-align:left;padding:12px 0;cursor:pointer}.row .n{flex:1 1 6rem;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .l{color:var(--mut);font-size:0.8438rem;font-variant-numeric:tabular-nums}.row .d{min-width:118px;margin-left:auto;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.d.ok{color:var(--ok)}.d.w{color:var(--warn)}.d.f{color:var(--faint)}.det{overflow-wrap:break-word;padding:0 0 14px;font-size:0.8438rem;color:var(--mut)}.det p{margin:0 0 4px}.det .w{color:var(--warn)}.st{display:inline-flex;align-items:center;gap:10px}.st button,#zp button.s{width:28px;height:28px;border-radius:7px;border:0;background:var(--pan);color:var(--fg);font:600 1rem/1 sans-serif;cursor:pointer}
+#wo{margin-top:34px;font-size:0.875rem;color:var(--mut)}#wo label{display:block;padding:5px 0;color:var(--fg)}#wo summary{cursor:pointer}#wo input{accent-color:var(--btn);margin-right:9px}
+#zp{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:flex-end;margin:-50px 0 36px;font-size:0.875rem}
+#ver{position:fixed;left:0;right:0;bottom:18px;margin:0;text-align:center;font-size:0.7812rem;color:var(--faint)}
 #sets .row>button{padding:14px 0}[hidden]{display:none!important}
-@media(max-width:560px){main{padding:24px 18px 60px}h1{font-size:30px}header{margin-bottom:44px}.row .l{display:none}.row .d{min-width:90px}}
+an-t{display:inline-flex}an-c{display:inline-block}an-d{display:inline-block;position:relative;clip-path:inset(-.05em -.1em)}an-n{display:inline-block}an-o{position:absolute;left:0;top:0}
+.btn svg{width:1.1em;height:1.1em;margin-left:.5em;vertical-align:-.18em}.btn:active{transform:scale(.98)}.btn[disabled]{cursor:default;transform:none}
+@media(max-width:560px){main{padding:24px 18px 60px}h1{font-size:min(1.875rem,10vw)}header{margin-bottom:44px}.row .l{display:none}.row .d{min-width:90px}.btn{white-space:normal}}
 </style></head><body><main>
 <header><b>Pegel-Check</b><span>von Saschpak</span><button id="ziel" hidden></button></header>
 <div id="zp" hidden></div>
 <div class="top"><div><h1 id="big"></h1><p id="sub"></p></div><div id="btns"></div></div>
-<div id="bar" hidden><i></i></div><div id="sets"></div><div id="hin"></div><div id="list"></div><details id="wo" hidden></details><p id="ver">Version 1.1.0</p>
+<div id="bar" hidden><i></i></div><div id="sets"></div><div id="hin"></div><div id="list"></div><details id="wo" hidden></details><p id="ver">Version 1.2.0</p>
 <input type="file" id="fi" webkitdirectory hidden>
 </main>
-<script id="audio" type="text/plain">// Audiodatei stückweise lesen und in 100-ms-Blöcke umrechnen (K-Filter nach ITU-R BS.1770). Läuft in Web Workern.
+<script id="audio">// Audiodatei stückweise lesen und in 100-ms-Blöcke umrechnen (K-Filter nach ITU-R BS.1770). Läuft in Web Workern.
 // lies(von, bis) -> Promise<ArrayBuffer>. Ergebnis: { seg: Sekunden je Block, p: Leistung, k: Spitze }.
 function pcFilter(fs) {
   var f0 = 1681.974450955533, G = 3.999843853973347, Q = 0.7071752369554196, K = Math.tan(Math.PI * f0 / fs), Vh = Math.pow(10, G / 20), Vb = Math.pow(Vh, 0.4996667741545416), a0 = 1 + K / Q + K * K;
@@ -654,11 +656,54 @@ function secSkipped(pos) {   // AbleSet überspringt diese Stelle (+SKIP, +END)
   function norm(s) { return String(s).normalize('NFC').toLowerCase(); }
   function knopf(t, f, c) { var b = el('button', c || 'btn', t); b.type = 'button'; b.onclick = f; return b; }
 
+  // letztes Wort nie allein in die Zeile
+  function fest(t) { return String(t).replace(/ (\S{1,14})$/, '\u00a0$1'); }
+  // Fehler verständlich sagen; das Technische steht nur in der Konsole
+  function grund(e, sonst) {
+    console.warn('Pegel-Check:', e); var n = e && e.name;
+    if (n === 'NotAllowedError' || n === 'SecurityError') return 'Der Zugriff auf den Ordner wurde nicht erlaubt. Versuch es noch mal und klick auf Erlauben.';
+    if (n === 'NotFoundError') return 'Eine Datei oder der Ordner ist nicht mehr da. Ist die Festplatte noch angeschlossen?';
+    if (n === 'NoModificationAllowedError' || n === 'InvalidModificationError') return 'In diesen Ordner kann ich nicht schreiben. Ist er schreibgeschützt oder in einem anderen Programm offen?';
+    if (n === 'QuotaExceededError') return 'Auf der Festplatte ist nicht genug Platz.';
+    if (n === 'NotReadableError') return 'Eine Datei lässt sich nicht lesen. Liegt sie vielleicht nur in der Cloud?';
+    return n === 'Error' ? e.message : sonst;
+  }
+  // Animationen aus saschpak-standard (ui-animationen): Textwechsel, Haken, Zählwerk
+  var EASE = 'cubic-bezier(.22,1,.36,1)', RM = matchMedia('(prefers-reduced-motion:reduce)');
+  function still() { return RM.matches || !Element.prototype.animate; }
+  function morph(btn, text) {
+    var from = btn.textContent; if (from === text) return; if (still()) { btn.textContent = text; return; }
+    function teile(t) { btn.textContent = ''; var w = el('an-t'); w.setAttribute('aria-hidden', 'true'); Array.from(t).forEach(function (c) { w.append(el('an-c', '', c === ' ' ? '\u00a0' : c)); }); btn.append(w); return [].slice.call(w.children); }
+    var old = teile(from).map(function (e) { return { c: e.textContent, x: e.getBoundingClientRect().left }; }), now = teile(text), used = []; btn.setAttribute('aria-label', text);
+    now.forEach(function (e, i) {
+      var x = e.getBoundingClientRect().left, k = -1; old.some(function (q, j) { if (used.indexOf(j) < 0 && q.c === e.textContent && Math.abs(i - j) < 6) { k = j; return true; } });
+      if (k >= 0) { used.push(k); e.animate([{ transform: 'translateX(' + (old[k].x - x) + 'px)' }, { transform: 'none' }], { duration: 300, easing: EASE }); }
+      else e.animate([{ opacity: 0, filter: 'blur(4px)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 240, easing: 'ease-out' });
+    });
+  }
+  function haken(btn) {
+    var N = 'http://www.w3.org/2000/svg', s = document.createElementNS(N, 'svg'), p = document.createElementNS(N, 'path');
+    [['viewBox', '0 0 20 20'], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', '2.4'], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round'], ['aria-hidden', 'true']].forEach(function (a) { s.setAttribute(a[0], a[1]); });
+    p.setAttribute('d', 'M4 10.5l4 4 8-9'); p.setAttribute('pathLength', '1'); s.append(p); btn.append(s);
+    if (!still()) p.animate([{ strokeDasharray: 1, strokeDashoffset: 1 }, { strokeDasharray: 1, strokeDashoffset: 0 }], { duration: 280, easing: 'ease-out' });
+  }
+  function odo(e, text, prev) {   // nur geänderte Ziffern rollen
+    if (prev === undefined || prev === text || still()) { e.textContent = text; return; }
+    var num = function (t) { return parseFloat(t.replace('−', '-').replace(',', '.')); }, up = num(text) > num(prev), n = Array.from(text), p = Array.from(prev), k = 0; e.textContent = ''; e.setAttribute('aria-label', text);
+    n.forEach(function (c, i) {
+      var o = p[p.length - n.length + i]; if (!/\d/.test(c) || o === c) { e.append(el('an-k', '', c)); return; }
+      var d = el('an-d'), neu = el('an-n', '', c), alt = el('an-o', '', /\d/.test(o || '') ? o : ''), opt = { duration: 300, delay: 40 * k++, easing: EASE, fill: 'both' }; d.append(neu, alt); e.append(d);
+      alt.animate([{ transform: 'none' }, { transform: 'translateY(' + (up ? '-100%' : '100%') + ')' }], opt); neu.animate([{ transform: 'translateY(' + (up ? '100%' : '-100%') + ')' }, { transform: 'none' }], opt);
+    });
+  }
+  function warte(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
   /* ---- Ordner ---- */
   async function waehlen() {
+    if (A.waehlt) return;   // Dialog ist schon offen
     A.msg = '';
     if (window.showDirectoryPicker) {
-      var d; A.waehlt = true; try { d = await showDirectoryPicker({ id: 'pegelcheck' }); } catch (e) { A.waehlt = false; if (e.name === 'AbortError') return; fehler('Der Ordner ließ sich nicht öffnen (' + e.message + ').'); return; }
+      var d; A.waehlt = true; try { d = await showDirectoryPicker({ id: 'pegelcheck' }); } catch (e) { A.waehlt = false; if (e.name === 'AbortError') return; fehler(grund(e, 'Der Ordner ließ sich nicht öffnen. Versuch es noch mal.')); return; }
       A.waehlt = false; A.dir = d; await ordner(async function (add) { await lauf(d, '', add, 0); });
     } else $('fi').click();
   }
@@ -674,7 +719,7 @@ function secSkipped(pos) {   // AbleSet überspringt diese Stelle (+SKIP, +END)
     A.phase = 'suche'; A.S = null; A.erg = {}; A.daten = {}; A.saved = ''; zeig();
     A.files = {}; A.byName = {}; var sets = [];
     try { await fuell(function (p, h, d) { var o = { p: p, h: h, d: d }; if (/\.als$/i.test(p)) { if (!/(^|\/)Backup\//.test(p)) sets.push(o); return; } A.files[norm(p)] = o; var n = norm(p.split('/').pop()); (A.byName[n] || (A.byName[n] = [])).push(o); }); }
-    catch (e) { fehler('Der Ordner ließ sich nicht lesen (' + e.message + ').'); return; }
+    catch (e) { fehler(grund(e, 'Der Ordner ließ sich nicht lesen. Versuch es noch mal.')); return; }
     for (var i = 0; i < sets.length; i++) { sets[i].file = await datei(sets[i]); }
     sets.sort(function (a, b) { return b.file.lastModified - a.file.lastModified; }); A.sets = sets;
     if (!sets.length) { fehler('In diesem Ordner liegt kein Ableton-Set. Wähl den Projektordner, in dem deine .als-Datei liegt.'); return; }
@@ -689,7 +734,7 @@ function secSkipped(pos) {   // AbleSet überspringt diese Stelle (+SKIP, +END)
       var f = await datei(o), kopf = new Uint8Array(await f.slice(0, 2).arrayBuffer()), st = f.stream(); if (kopf[0] === 31 && kopf[1] === 139) st = st.pipeThrough(new DecompressionStream('gzip'));
       A.S = PC.lade(await new Response(st).text()); A.opt = { ziel: null, versatz: {}, wahl: {} }; A.ref = ''; PC.planen(A.S);
       A.praefix = o.p.indexOf('/') >= 0 ? o.p.slice(0, o.p.lastIndexOf('/') + 1) : '';
-    } catch (e) { fehler('Das Set ließ sich nicht lesen (' + e.message + ').'); return; }
+    } catch (e) { fehler(grund(e, 'Das Set ließ sich nicht lesen. Die Datei ist vielleicht beschädigt. Öffne sie in Live und speichere sie neu.')); return; }
     if (!A.S.plan.units.length) { fehler('Keine Songs gefunden. Setz in Live einen Locator auf jeden Songanfang, wie für AbleSet, und speichere das Set.'); return; }
     if (!A.S.stems.length) { fehler('Keine Spuren gefunden, die nach draußen gehen.'); return; }
     await pruefen();
@@ -701,7 +746,7 @@ function secSkipped(pos) {   // AbleSet überspringt diese Stelle (+SKIP, +END)
     var l = A.byName[norm(d.f.split('/').pop())] || []; return l.length === 1 ? l[0] : null;   // verschoben: nur nehmen, wenn eindeutig
   }
   var url = URL.createObjectURL(new Blob([$('audio').textContent + '\nonmessage=async function(e){var f=e.data.f;try{var r=await pcAnalyse(function(a,b){return f.slice(a,b).arrayBuffer()},f.size);postMessage({i:e.data.i,r:r},r?[r.p.buffer,r.k.buffer]:[])}catch(x){postMessage({i:e.data.i,bad:String(x&&x.message||x)})}}'], { type: 'text/javascript' }));
-  var filter = new Function($('audio').textContent + ';return pcFilter')();
+  var filter = pcFilter;
   async function entpacken(f) {   // FLAC, MP3, M4A: der Browser entpackt
     var b = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await f.arrayBuffer()), F = filter(48000), ch = b.numberOfChannels > 1 ? 2 : 1, L = b.getChannelData(0), R = ch > 1 ? b.getChannelData(1) : null;
     for (var o = 0; o < b.length; o += 480000) { var n = Math.min(480000, b.length - o), x = new Float32Array(n * ch); for (var i = 0; i < n; i++) { x[i * ch] = L[o + i]; if (R) x[i * ch + 1] = R[o + i]; } F.push(x, ch); }
@@ -735,12 +780,15 @@ function secSkipped(pos) {   // AbleSet überspringt diese Stelle (+SKIP, +END)
   function neuPlanen() { PC.planen(A.S); if (PC.dateien(A.S).some(function (d) { return !A.daten[d.f]; })) { pruefen(); return; } rechnen(); A.saved = ''; zeig(); }
 
   /* ---- Kopie speichern ---- */
-  async function speichern() {
+  async function speichern(ev) {
     if (A.saving) return; A.saving = true;
+    if (A.msg) { A.msg = ''; $('sub').className = ''; $('sub').textContent = '\u00a0'; }   // alte Meldung weg, Höhe bleibt
+    var k = ev && ev.currentTarget; [].forEach.call(document.querySelectorAll('main button,main input'), function (b) { b.disabled = true; }); if (k) morph(k, 'Wird gespeichert …');
     try {
-      var b = PC.bewerte(A.S, A.erg, A.opt), w = PC.schreibe(A.S, b.zeilen), basis = A.set.p.split('/').pop().replace(/\.als$/i, '').replace(/ \(gepegelt( \d+)?\)$/, ''), name = basis + ' (gepegelt).als', i, daten;
       // gleich nach dem Klick fragen: später lässt der Browser die Frage nicht mehr zu
-      if (A.set.d && A.set.d.requestPermission && await A.set.d.requestPermission({ mode: 'readwrite' }) !== 'granted') throw new Error('Speichern im Projektordner wurde nicht erlaubt');
+      if (A.set.d && A.set.d.requestPermission && await A.set.d.requestPermission({ mode: 'readwrite' }) !== 'granted') throw new DOMException('abgelehnt', 'NotAllowedError');
+      await warte(still() ? 30 : 320);   // Textwechsel zu Ende zeigen, dann rechnen
+      var b = PC.bewerte(A.S, A.erg, A.opt), w = PC.schreibe(A.S, b.zeilen), basis = A.set.p.split('/').pop().replace(/\.als$/i, '').replace(/ \(gepegelt( \d+)?\)$/, ''), name = basis + ' (gepegelt).als', i, daten;
       daten = await new Response(new Blob([w.xml]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
       // Gegenprobe: Kopie wieder einlesen und nachrechnen, bevor sie auf der Platte landet
       var T = PC.lade(w.xml); T.split = A.S.split; T.dec = A.S.dec; T.ziele = A.S.ziele; PC.planen(T);
@@ -753,14 +801,16 @@ function secSkipped(pos) {   // AbleSet überspringt diese Stelle (+SKIP, +END)
       } else {
         var a = el('a'); a.href = URL.createObjectURL(daten); a.download = name; a.click(); A.saved = name; A.savedSub = 'Liegt in deinen Downloads. Leg die Datei in den Projektordner neben dein Original.';
       }
-      A.msg = '';
-    } catch (e) { A.msg = 'Nicht gespeichert: ' + e.message; }
+      A.msg = ''; if (k) { morph(k, 'Gespeichert'); haken(k); await warte(still() ? 300 : 750); }   // erst jetzt liegt die Kopie wirklich da
+    } catch (e) { A.saved = ''; A.msg = 'Nicht gespeichert. ' + grund(e, 'Da ist etwas schiefgelaufen. Versuch es noch mal.'); }
     A.saving = false; zeig(); scrollTo(0, 0);
   }
 
   /* ---- Anzeige ---- */
   function balken() { $('bar').firstChild.style.width = (A.pct || 0) + '%'; $('big').textContent = 'Lese die Stems … ' + Math.round(A.pct || 0) + ' %'; $('sub').textContent = A.info; }
-  function zeig() {
+  function zeig() { zeichne(); ['big', 'sub'].forEach(function (i) { $(i).textContent = fest($(i).textContent); }); [].forEach.call(document.querySelectorAll('#zp .s'), function (b) { b.setAttribute('aria-label', b.textContent === '+' ? 'Ziel lauter' : 'Ziel leiser'); }); }
+  function zeichne() {
+    $('ziel').disabled = $('fi').disabled = false;   // waren beim Speichern gesperrt
     var big = $('big'), sub = $('sub'), bt = $('btns'), b = null; ['btns', 'sets', 'hin', 'list', 'zp', 'wo'].forEach(function (x) { $(x).textContent = ''; }); $('ver').hidden = A.phase !== 'start'; big.className = ''; sub.className = '';
     $('bar').hidden = A.phase !== 'pruefen'; $('zp').hidden = true; $('ziel').hidden = A.phase !== 'liste'; $('wo').hidden = A.phase !== 'liste';
     if (A.phase === 'start') { big.textContent = 'Dein Set, gleich laut'; sub.textContent = A.msg || 'Wähl deinen Ableton-Projektordner. Alles bleibt auf deinem Rechner, dein Original wird nicht verändert.'; if (A.msg) sub.className = 'warn'; bt.append(knopf('Projektordner wählen', waehlen)); return; }
@@ -781,7 +831,7 @@ function secSkipped(pos) {   // AbleSet überspringt diese Stelle (+SKIP, +END)
     if (!A.saved && pr) bt.append(knopf(pr === 1 ? 'Song übernehmen' : 'Alle ' + pr + ' übernehmen', function () { Z.forEach(function (z) { if (z.st === 'pruefen') A.opt.wahl[z.key] = true; }); zeig(); }, an ? 'btn q' : 'btn'));
     else if (!A.saved && frei.length) bt.append(knopf('Freigabe zurücknehmen', function () { frei.forEach(function (z) { delete A.opt.wahl[z.key]; }); zeig(); }, 'lk m'));
     $('ziel').textContent = 'Ziel ' + f1(b.T) + ' LUFS · ' + (A.opt.ziel === null ? 'Auto' : A.ref ? 'wie „' + A.ref + '“' : 'fest'); $('ziel').onclick = function () { A.zielAuf = !A.zielAuf; zeig(); };
-    if (A.zielAuf) { var zp = $('zp'); zp.hidden = false; var set = function (v) { A.opt.ziel = v; A.ref = ''; A.saved = ''; zeig(); }; if (A.opt.ziel !== null) zp.append(knopf('Auto', function () { set(null); }, 'lk')); zp.append(knopf('−', function () { set(PC.r1(b.T - .5)); }, 's'), el('span', '', f1(b.T) + ' LUFS'), knopf('+', function () { set(PC.r1(b.T + .5)); }, 's')); }
+    if (!A.zielAuf) A.zahl = undefined; else { var zp = $('zp'), zahl = el('span'), zi = el('span'); odo(zi, f1(b.T), A.zahl); A.zahl = f1(b.T); zahl.append(zi, '\u00a0LUFS'); zp.hidden = false; var set = function (v) { A.opt.ziel = v; A.ref = ''; A.saved = ''; zeig(); }; if (A.opt.ziel !== null) zp.append(knopf('Auto', function () { set(null); }, 'lk')); zp.append(knopf('−', function () { set(PC.r1(b.T - .5)); }, 's'), zahl, knopf('+', function () { set(PC.r1(b.T + .5)); }, 's')); }
     // Hinweise
     var H = $('hin'); function hin(t, l) { var d = el('div', '', t); if (l) { d.append(el('br')); l.forEach(function (x) { d.append(knopf(x[0], x[1], 'lk' + (x[2] ? ' m' : ''))); }); } H.append(d); }
     var lu = PC.luecken(A.S); if (lu.ohne.length) hin('Ohne Automation: ' + lu.ohne.slice(0, 4).join(', ') + (lu.ohne.length > 4 ? ' und ' + (lu.ohne.length - 4) + ' weitere' : '') + '. Diese Spuren laufen an den gewählten Zielspuren vorbei.'); if (lu.doppelt.length) hin('Doppelt geregelt: ' + lu.doppelt.slice(0, 4).join(', ') + '. Bitte unten weniger Zielspuren wählen.');
@@ -811,7 +861,7 @@ function secSkipped(pos) {   // AbleSet überspringt diese Stelle (+SKIP, +END)
     W.append(el('summary', '', 'Automation kommt auf: ' + (S.ziele.map(function (x) { return S.byId[x].name; }).join(', ') || 'keine Spur')));
     Object.keys(alle).forEach(function (x) { var l = el('label'), c = el('input'); c.type = 'checkbox'; c.checked = S.ziele.indexOf(x) >= 0; c.onchange = function () { S.ziele = c.checked ? S.ziele.concat([x]) : S.ziele.filter(function (y) { return y !== x; }); A.saved = ''; A.woAuf = true; rechnen(); zeig(); }; var t = S.byId[x]; l.append(c, t.name + (t.art === 'return' ? ' (Return-Spur)' : t.art === 'main' ? ' (Summe)' : t.art === 'group' ? ' (Gruppe)' : '')); W.append(l); });
     W.open = !!A.woAuf; W.ontoggle = function () { A.woAuf = W.open; };
-    var fx = {}; S.stems.forEach(function (t) { t.wege.forEach(function (w) { w.k.forEach(function (k) { if (S.byId[k].dev.length) fx[S.byId[k].name] = 1; }); }); }); fx = Object.keys(fx); if (fx.length) W.append(el('p', '', 'Effekte auf ' + fx.slice(0, 5).join(', ') + (fx.length > 5 ? ' und ' + (fx.length - 5) + ' weiteren Spuren' : '') + ' sind nicht eingerechnet.'));
+    var fx = {}; S.stems.forEach(function (t) { t.wege.forEach(function (w) { w.k.forEach(function (k) { if (S.byId[k].dev.length) fx[S.byId[k].name] = 1; }); }); }); fx = Object.keys(fx); if (fx.length) W.append(el('p', '', fest('Effekte auf ' + fx.slice(0, 5).join(', ') + (fx.length > 5 ? ' und ' + (fx.length - 5) + ' weiteren Spuren' : '') + ' sind nicht eingerechnet.')));
   }
   zeig(); window.PCseite = A;
 })();
